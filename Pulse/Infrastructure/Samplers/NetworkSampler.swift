@@ -21,45 +21,42 @@ actor NetworkSampler: Sampler {
         "p2p",
     ]
 
-    private var previousSamples: [String: NetworkCounterSample] = [:]
+    private var previousSamples: [String: NetworkRawStats] = [:]
+    private var orderedNames: [String] = []
+    // 速度計算をシステム時計の手動変更や時刻補正から独立させる。
+    private let bootDate = Date.now.addingTimeInterval(-ProcessInfo.processInfo.systemUptime)
 
     func sample() async throws -> NetworkMetrics {
+        try Task.checkCancellation()
         let rawStats = try sampleRawStats()
+        try Task.checkCancellation()
         return makeMetrics(from: rawStats)
     }
 
     func makeMetrics(from rawStats: [NetworkRawStats]) -> NetworkMetrics {
-        let deduplicatedStats = deduplicateRawStats(rawStats)
-        let currentSamples = Dictionary(
-            deduplicatedStats.map { rawStat in
-                (
-                    rawStat.name,
-                    NetworkCounterSample(
-                        downloadBytes: rawStat.downloadBytes,
-                        uploadBytes: rawStat.uploadBytes,
-                        timestamp: rawStat.timestamp
-                    )
-                )
-            },
-            uniquingKeysWith: { _, latest in latest }
-        )
-        let interfaces = deduplicatedStats.compactMap { rawStat in
-            makeInterfaceInfo(from: rawStat)
+        var current: [String: NetworkRawStats] = [:]
+        current.reserveCapacity(rawStats.count)
+        for row in rawStats where shouldIncludeInterface(named: row.name) {
+            if let existing = current[row.name], existing.timestamp > row.timestamp { continue }
+            current[row.name] = row
         }
 
-        previousSamples = currentSamples
+        // 構成が同じ間はインターフェース名の自然順を再利用する。
+        if current.count != orderedNames.count || !orderedNames.allSatisfy({ current[$0] != nil }) {
+            orderedNames = current.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        }
+
+        var interfaces: [InterfaceInfo] = []
+        interfaces.reserveCapacity(current.count)
+        for name in orderedNames {
+            guard let row = current[name] else { continue }
+            interfaces.append(makeInterfaceInfo(from: row))
+            if let previous = previousSamples[name], row.timestamp <= previous.timestamp {
+                current[name] = previous
+            }
+        }
+        previousSamples = current
         return NetworkMetrics(interfaces: interfaces)
-    }
-
-    private func deduplicateRawStats(_ rawStats: [NetworkRawStats]) -> [NetworkRawStats] {
-        var latestByName: [String: NetworkRawStats] = [:]
-        for rawStat in rawStats where shouldIncludeInterface(named: rawStat.name) {
-            latestByName[rawStat.name] = rawStat
-        }
-
-        return latestByName.values.sorted { left, right in
-            left.name.localizedStandardCompare(right.name) == .orderedAscending
-        }
     }
 
     private func sampleRawStats() throws -> [NetworkRawStats] {
@@ -88,7 +85,8 @@ actor NetworkSampler: Sampler {
             throw SamplerError.sysctlFailed
         }
 
-        return try parseRawStats(from: buffer, validLength: length, timestamp: .now)
+        let timestamp = bootDate.addingTimeInterval(ProcessInfo.processInfo.systemUptime)
+        return try parseRawStats(from: buffer, validLength: length, timestamp: timestamp)
     }
 
     private func parseRawStats(
@@ -133,8 +131,7 @@ actor NetworkSampler: Sampler {
                     from: buffer,
                     messageOffset: offset,
                     messageLength: messageLength
-                ),
-                shouldIncludeInterface(named: name)
+                )
             else {
                 continue
             }
@@ -150,16 +147,10 @@ actor NetworkSampler: Sampler {
             )
         }
 
-        return stats.sorted { left, right in
-            left.name.localizedStandardCompare(right.name) == .orderedAscending
-        }
+        return stats
     }
 
-    private func makeInterfaceInfo(from rawStat: NetworkRawStats) -> InterfaceInfo? {
-        guard shouldIncludeInterface(named: rawStat.name) else {
-            return nil
-        }
-
+    private func makeInterfaceInfo(from rawStat: NetworkRawStats) -> InterfaceInfo {
         let speed = calculateSpeed(for: rawStat)
 
         return InterfaceInfo(
@@ -267,11 +258,5 @@ struct NetworkRawStats: Sendable, Equatable {
     let downloadBytes: UInt64
     let uploadBytes: UInt64
     let flags: UInt32
-    let timestamp: Date
-}
-
-private struct NetworkCounterSample: Sendable, Equatable {
-    let downloadBytes: UInt64
-    let uploadBytes: UInt64
     let timestamp: Date
 }

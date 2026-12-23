@@ -50,4 +50,46 @@ struct NetworkSamplerTests {
         #expect(metrics.totalDownloadBytesPerSecond == 2_000)
         #expect(metrics.totalUploadBytesPerSecond == 1_000)
     }
+
+    @Test("同一インターフェースの古い行が末尾にあっても最新のカウンタを使う")
+    func ignoresOlderDuplicate() async {
+        let sampler = NetworkSampler()
+        _ = await sampler.makeMetrics(from: [row(100, at: 1)])
+        let received = await sampler.makeMetrics(from: [row(400, at: 3), row(200, at: 2)])
+        #expect(received.totalDownloadBytesPerSecond == 150)
+        let next = await sampler.makeMetrics(from: [row(450, at: 4)])
+        #expect(next.totalDownloadBytesPerSecond == 50)
+    }
+
+    @Test("古い計測が届いても次の速度の基準を巻き戻さない")
+    func retainsLatestBaseline() async {
+        let sampler = NetworkSampler()
+        _ = await sampler.makeMetrics(from: [row(300, at: 3)])
+        let old = await sampler.makeMetrics(from: [row(100, at: 2)])
+        #expect(old.totalDownloadBytesPerSecond == 0)
+        let next = await sampler.makeMetrics(from: [row(350, at: 4)])
+        #expect(next.totalDownloadBytesPerSecond == 50)
+    }
+
+    private func row(_ bytes: UInt64, at seconds: Double) -> NetworkRawStats {
+        NetworkRawStats(
+            name: "en0", downloadBytes: bytes, uploadBytes: 0, flags: 0,
+            timestamp: Date(timeIntervalSinceReferenceDate: seconds)
+        )
+    }
+
+    @Test("同じ台数での差し替えと再接続では自然順と初回速度を維持する")
+    func handlesInterfaceReplacement() async {
+        let sampler = NetworkSampler()
+        func sample(_ name: String) -> NetworkRawStats {
+            NetworkRawStats(name: name, downloadBytes: 90, uploadBytes: 10, flags: 0, timestamp: .now)
+        }
+        let first = await sampler.makeMetrics(from: [sample("en10"), sample("en2"), sample("lo0")])
+        #expect(first.interfaces.map(\.id) == ["en2", "en10"])
+        let second = await sampler.makeMetrics(from: [sample("en2"), sample("en1")])
+        #expect(second.interfaces.map(\.id) == ["en1", "en2"])
+        _ = await sampler.makeMetrics(from: [])
+        let reconnected = await sampler.makeMetrics(from: [row(999, at: 15)])
+        #expect(reconnected.totalDownloadBytesPerSecond == 0)
+    }
 }

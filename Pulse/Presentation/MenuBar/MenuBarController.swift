@@ -23,6 +23,7 @@ final class MenuBarController: NSObject {
     private var popoverResignObserver: NSObjectProtocol?
     private var lastStatusItemRenderDate: Date?
     private var isPaused = false
+    private var warnedSources: [String] = []
 
     private let coordinator: MetricsCoordinator
     private let preferences: PreferencesStore
@@ -78,7 +79,7 @@ final class MenuBarController: NSObject {
     private func observeMetrics() {
         withObservationTracking {
             _ = coordinator.latestSnapshot
-            _ = coordinator.history
+            _ = coordinator.unavailableSources
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 self?.handleMetricsChanged()
@@ -88,6 +89,12 @@ final class MenuBarController: NSObject {
     }
 
     private func handleMetricsChanged() {
+        if warnedSources != coordinator.unavailableSources {
+            warnedSources = coordinator.unavailableSources
+            updateStatusItemLength()
+            updateStatusItemContent(force: true)
+            return
+        }
         guard shouldRenderStatusItemForLatestSnapshot() else {
             return
         }
@@ -96,20 +103,9 @@ final class MenuBarController: NSObject {
     }
 
     private func handlePreferencesChanged() {
-        let nextDisplayedItems = filteredDisplayedItems()
-        if displayedItems != nextDisplayedItems {
-            displayedItems = nextDisplayedItems
-            updateStatusItemLength()
-            statusItemContentIdentifier = nil
-            updateStatusItemContent(force: true)
-            logger.debug(
-                "Menu bar status item updated: \(self.displayedItems.count, privacy: .public)"
-            )
-        } else {
-            updateStatusItemLength()
-            updateStatusItemContent(force: true)
-        }
-
+        displayedItems = filteredDisplayedItems()
+        updateStatusItemLength()
+        updateStatusItemContent(force: true)
         applyActiveSamplingInterval()
         refreshPopoverAppearance()
     }
@@ -161,31 +157,32 @@ final class MenuBarController: NSObject {
             showIcon: preferences.showMenuBarIcons,
             dataUnit: preferences.dataUnit
         )
-        let accessibilityValue = title.isEmpty ? "取得待ち" : title
+        let warning = warnedSources.isEmpty ? "" : "計測失敗（" + warnedSources.joined(separator: "、") + "）。"
+        let accessibilityValue = warning + (title.isEmpty ? "取得待ち" : title)
         let timestamp = coordinator.latestSnapshot?.timestamp.timeIntervalSinceReferenceDate ?? 0
         let identifier = [
             preferences.menuBarDisplayStyle.rawValue,
             preferences.menuBarBarLayout.rawValue,
             String(preferences.showMenuBarBarPercentage),
             title,
-            String(timestamp),
+            preferences.menuBarDisplayStyle == .text ? "" : String(timestamp),
         ].joined(separator: "|")
+        lastStatusItemRenderDate = coordinator.latestSnapshot?.timestamp
         guard force || statusItemContentIdentifier != identifier else {
             return
         }
 
         statusItemContentIdentifier = identifier
-        lastStatusItemRenderDate = coordinator.latestSnapshot?.timestamp
         statusItem.button?.toolTip = "Pulse \(accessibilityValue)"
         statusItem.button?.setAccessibilityValue(accessibilityValue)
         switch preferences.menuBarDisplayStyle {
         case .text:
             statusItem.button?.image = nil
             statusItem.button?.imagePosition = .noImage
-            statusItem.button?.title = title
+            statusItem.button?.title = warnedSources.isEmpty ? title : "! " + title
         case .bar, .graph:
-            statusItem.button?.title = ""
-            statusItem.button?.imagePosition = .imageOnly
+            statusItem.button?.title = warnedSources.isEmpty ? "" : "!"
+            statusItem.button?.imagePosition = warnedSources.isEmpty ? .imageOnly : .imageLeft
             statusItem.button?.imageScaling = .scaleNone
             statusItem.button?.image = MenuBarRenderer.image(
                 for: displayedItems,
@@ -215,11 +212,12 @@ final class MenuBarController: NSObject {
     }
 
     private func updateStatusItemLength() {
-        statusItem?.length = MenuBarRenderer.preferredLength(
-            for: displayedItems,
-            style: preferences.menuBarDisplayStyle,
-            options: renderOptions
-        )
+        statusItem?.length =
+            MenuBarRenderer.preferredLength(
+                for: displayedItems,
+                style: preferences.menuBarDisplayStyle,
+                options: renderOptions
+            ) + (warnedSources.isEmpty ? 0 : 18)
     }
 
     private var renderOptions: MenuBarRenderOptions {

@@ -25,6 +25,11 @@ struct OverviewTab: View {
     }
 
     private var latest: MetricsSnapshot? { coordinator.latestSnapshot }
+    static func visibleSamples(_ samples: [MetricsSnapshot]) -> ArraySlice<MetricsSnapshot> {
+        guard let end = samples.last?.timestamp else { return [] }
+        return samples.drop { end.timeIntervalSince($0.timestamp) > 60 }
+    }
+
     private var history: [MetricsSnapshot] {
         guard let end = latest?.timestamp else { return [] }
         // 左端を通過する点も残し、グラフ更新時の途切れを防ぐ。
@@ -98,7 +103,10 @@ struct OverviewTab: View {
     private func activityRow(
         _ metric: Metric, samples: [MetricsSnapshot], first: Flow, second: Flow
     ) -> some View {
-        let ceiling = Double(samples.map { max($0[keyPath: first.key], $0[keyPath: second.key]) }.max() ?? 0)
+        let peak = Self.visibleSamples(samples).reduce(UInt64.zero) { result, sample in
+            max(result, sample[keyPath: first.key], sample[keyPath: second.key])
+        }
+        let ceiling = Double(peak)
         let firstRate = rate(latest?[keyPath: first.key])
         let secondRate = rate(latest?[keyPath: second.key])
         return metricRow(
@@ -156,7 +164,8 @@ struct OverviewTab: View {
     }
 
     private func cpuHistory(_ samples: [MetricsSnapshot]) -> some View {
-        let peak = samples.map { max($0.cpu.userUsage, $0.cpu.systemUsage) }.max() ?? 0
+        let visible = Self.visibleSamples(samples)
+        let peak = visible.reduce(0.0) { max($0, $1.cpu.userUsage, $1.cpu.systemUsage) }
         let ceiling = min(1, max(0.25, ceil(peak * 4) / 4))
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -175,7 +184,7 @@ struct OverviewTab: View {
             }
             .frame(maxHeight: .infinity)
             .overlay {
-                if samples.count < 2 {
+                if visible.count < 2 {
                     Text("履歴を収集中").font(.caption).foregroundStyle(.secondary)
                 }
             }

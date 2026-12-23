@@ -59,6 +59,7 @@ struct MenuBarRendererTests {
         )
 
         #expect(title(for: .cpuUsage, snapshot: snapshot, dataUnit: .iec) == "CPU --%")
+        #expect(title(for: .diskUsage, snapshot: snapshot, dataUnit: .iec) == "DSK --%")
     }
 
     @Test("Renderer creates combined title")

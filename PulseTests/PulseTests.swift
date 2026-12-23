@@ -12,6 +12,34 @@ import Testing
 
 @Suite("Pulse 初期テスト")
 struct PulseTests {
+    @Test("閉じるアニメーション中のクリックは終了通知で一度だけ反映する")
+    func reopensAfterDelayedClose() {
+        var state = PopoverTransition()
+        #expect(state.toggle(isShown: true) == .close)
+        #expect(state.toggle(isShown: true) == .wait)
+        state.willClose()
+        let reopen = state.didClose()
+        let duplicate = state.didClose()
+        #expect(reopen)
+        #expect(!duplicate)
+        #expect(state.toggle(isShown: false) == .open)
+    }
+
+    @Test("閉じる途中の再クリックやフォーカス移動で再表示を取り消せる")
+    func cancelsQueuedReopen() {
+        var state = PopoverTransition()
+        state.willClose()
+        #expect(state.toggle(isShown: false) == .wait)
+        #expect(state.toggle(isShown: false) == .wait)
+        let afterTwoClicks = state.didClose()
+        #expect(!afterTwoClicks)
+        state.willClose()
+        #expect(state.toggle(isShown: true) == .wait)
+        state.cancelReopen()
+        let afterFocusChange = state.didClose()
+        #expect(!afterFocusChange)
+    }
+
     @Test("履歴は実測時間に合わせて進み、休止中は線を結ばない")
     func traceUsesElapsedTimeAndPreservesGaps() {
         let points = [CGPoint(x: 100, y: 0.2), CGPoint(x: 103, y: 0.4), CGPoint(x: 130, y: 0.6)]

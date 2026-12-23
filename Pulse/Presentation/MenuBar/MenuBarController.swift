@@ -12,6 +12,38 @@ import os
 
 private let logger = Logger(category: .menuBar)
 
+/// AppKitの終了通知が遅れても、閉じる途中のクリックを失わないようにする。
+struct PopoverTransition {
+    enum Action { case open, close, wait }
+
+    private var closing = false
+    private var reopen = false
+
+    mutating func toggle(isShown: Bool) -> Action {
+        if closing {
+            reopen.toggle()
+            return .wait
+        }
+        guard isShown else { return .open }
+        closing = true
+        return .close
+    }
+
+    mutating func willClose() {
+        closing = true
+    }
+
+    mutating func cancelReopen() {
+        reopen = false
+    }
+
+    mutating func didClose() -> Bool {
+        let shouldReopen = reopen
+        self = Self()
+        return shouldReopen
+    }
+}
+
 /// NSStatusItem を設定とメトリクスに応じて管理する。
 @MainActor
 final class MenuBarController: NSObject {
@@ -19,6 +51,7 @@ final class MenuBarController: NSObject {
     private var statusItemContentIdentifier: String?
     private var displayedItems: [DisplayItem] = []
     private var popover: NSPopover?
+    private var transition = PopoverTransition()
     private var popoverEventMonitors: [Any] = []
     private var popoverResignObserver: NSObjectProtocol?
     private var lastStatusItemRenderDate: Date?
@@ -51,7 +84,7 @@ final class MenuBarController: NSObject {
     /// アプリ終了時に NSStatusItem を破棄する。
     func cleanup() {
         logger.debug("Menu bar controller cleanup started")
-        popover?.close()
+        dismissPopover()
         removePopoverDismissObservers()
         removeStatusItems()
         coordinator.stop()
@@ -227,7 +260,11 @@ final class MenuBarController: NSObject {
             showBarPercentage: preferences.showMenuBarBarPercentage
         )
     }
+}
 
+// MARK: - メニューバー操作とポップオーバーの開閉
+
+extension MenuBarController {
     @objc private func handleClick(_ sender: NSStatusBarButton) {
         if NSApp.currentEvent?.type == .rightMouseUp {
             showContextMenu(for: sender)
@@ -237,12 +274,17 @@ final class MenuBarController: NSObject {
     }
 
     private func togglePopover(for sender: NSStatusBarButton) {
-        if let popover, popover.isShown {
-            popover.close()
-            logger.debug("Popover closed")
-            return
+        switch transition.toggle(isShown: popover?.isShown == true) {
+        case .close:
+            popover?.close()
+        case .wait:
+            break
+        case .open:
+            showPopover(for: sender)
         }
+    }
 
+    private func showPopover(for sender: NSStatusBarButton) {
         let popover = NSPopover()
         popover.behavior = .transient
         popover.delegate = self
@@ -252,7 +294,7 @@ final class MenuBarController: NSObject {
                 coordinator: coordinator,
                 togglePause: { [weak self] in self?.togglePause() },
                 showSettings: { [weak self] in
-                    self?.popover?.close()
+                    self?.dismissPopover()
                     self?.openSettings()
                 }
             )
@@ -265,33 +307,31 @@ final class MenuBarController: NSObject {
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
         configurePopoverWindow(for: popover)
-        installPopoverDismissObservers()
+        installPopoverDismissObservers(for: popover)
         applyActiveSamplingInterval()
         logger.debug("Popover opened")
     }
 
-    private func installPopoverDismissObservers() {
+    private func installPopoverDismissObservers(for observed: NSPopover) {
         removePopoverDismissObservers()
-
-        let dismissEvents: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown]
-        let globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: dismissEvents) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                self?.closePopoverFromFocusOut()
-            }
+        // 閉じた画面宛ての通知が、新たに開いた画面を閉じないようにする。
+        let dismiss: @MainActor @Sendable () -> Void = { [weak self, weak observed] in
+            guard let self, let observed, self.popover === observed else { return }
+            self.dismissPopover()
         }
-        if let globalMonitor {
-            popoverEventMonitors.append(globalMonitor)
+        let dismissEvents: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown]
+        let monitor = NSEvent.addGlobalMonitorForEvents(matching: dismissEvents) { _ in
+            Task { @MainActor in dismiss() }
+        }
+        if let monitor {
+            popoverEventMonitors.append(monitor)
         }
 
         popoverResignObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didResignActiveNotification,
             object: NSApp,
             queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                self?.closePopoverFromFocusOut()
-            }
-        }
+        ) { _ in Task { @MainActor in dismiss() } }
     }
 
     private func removePopoverDismissObservers() {
@@ -306,7 +346,8 @@ final class MenuBarController: NSObject {
         }
     }
 
-    private func closePopoverFromFocusOut() {
+    private func dismissPopover() {
+        transition.cancelReopen()
         guard let popover, popover.isShown else {
             return
         }
@@ -323,9 +364,7 @@ final class MenuBarController: NSObject {
     }
 
     private func showContextMenu(for sender: NSStatusBarButton) {
-        if let popover, popover.isShown {
-            popover.close()
-        }
+        dismissPopover()
 
         let menu = NSMenu()
         menu.addItem(NSMenuItem(title: "設定...", action: #selector(openSettings), keyEquivalent: ","))
@@ -414,6 +453,11 @@ extension MenuBarController {
 }
 
 extension MenuBarController: NSPopoverDelegate {
+    func popoverWillClose(_ notification: Notification) {
+        guard let current = notification.object as? NSPopover, current === popover else { return }
+        transition.willClose()
+    }
+
     func popoverDidClose(_ notification: Notification) {
         guard
             let closedPopover = notification.object as? NSPopover,
@@ -425,7 +469,11 @@ extension MenuBarController: NSPopoverDelegate {
         closedPopover.delegate = nil
         popover = nil
         removePopoverDismissObservers()
-        applyActiveSamplingInterval()
         logger.debug("Popover closed")
+        if transition.didClose(), let button = statusItem?.button {
+            showPopover(for: button)
+        } else {
+            applyActiveSamplingInterval()
+        }
     }
 }

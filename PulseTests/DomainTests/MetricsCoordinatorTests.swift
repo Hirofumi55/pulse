@@ -123,6 +123,27 @@ struct MetricsCoordinatorTests {
         #expect(OverviewTab.visibleSamples([]).isEmpty)
     }
 
+    @Test("履歴のポインタは最寄りの実測値を選び、空白期間には値を表示しない")
+    func selectsNearestMeasurement() {
+        let coordinator = MetricsCoordinator()
+        for time in [0, 30, 40, 60] {
+            coordinator.recordSample(
+                cpu: nil, memory: nil, disk: nil, network: nil,
+                timestamp: Date(timeIntervalSinceReferenceDate: Double(time))
+            )
+        }
+        let samples = OverviewTab.visibleSamples(coordinator.history)
+        func timestamp(at fraction: CGFloat) -> TimeInterval? {
+            OverviewTab.nearestSample(in: samples, fraction: fraction)?.timestamp.timeIntervalSinceReferenceDate
+        }
+        #expect(OverviewTab.nearestSample(in: [], fraction: 0.5) == nil)
+        #expect(timestamp(at: 0) == 0)
+        #expect(timestamp(at: 0.25) == nil)
+        #expect(timestamp(at: 0.55) == 30)
+        #expect(timestamp(at: 0.60) == 40)
+        #expect(timestamp(at: 1) == 60)
+    }
+
     @Test("連続した開始と停止の後に古い結果が混ざらず、再開できる")
     func cancelsSupersededTasks() async throws {
         let coordinator = MetricsCoordinator()

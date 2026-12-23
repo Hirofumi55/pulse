@@ -27,7 +27,7 @@ struct CoreLoadBars: View {
                     let shape = RoundedRectangle(cornerRadius: 2)
                     shape.fill(.white.opacity(0.10))
                         .overlay(alignment: .bottom) {
-                            shape.fill(InspectorTint.amber)
+                            shape.fill(InspectorTint.amber.gradient)
                                 .frame(height: proxy.size.height * ratio)
                         }
                 }
@@ -48,7 +48,7 @@ struct CapacityMeter: View {
         GeometryReader { proxy in
             Capsule().fill(.white.opacity(0.14))
                 .overlay(alignment: .leading) {
-                    Capsule().fill(tint)
+                    Capsule().fill(tint.gradient)
                         .frame(width: proxy.size.width * min(max(ratio ?? 0, 0), 1))
                 }
         }

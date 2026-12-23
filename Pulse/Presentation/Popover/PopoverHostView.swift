@@ -37,29 +37,33 @@ enum PopoverTab: String, CaseIterable, Identifiable, Sendable {
 
 /// メニューバーポップオーバー全体をホストするビュー。
 struct PopoverHostView: View {
+    static let size = CGSize(width: 420, height: 524)
+
     let coordinator: MetricsCoordinator
+    let togglePause: () -> Void
+    let showSettings: () -> Void
 
     @Environment(PreferencesStore.self) private var preferences
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Namespace private var tabNamespace
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
-    @State private var entryOffset: CGFloat = 10
+    @State private var entryOffset: CGFloat = 14
     @State private var selectedTab: PopoverTab = .overview
 
     var body: some View {
         VStack(spacing: 0) {
             headerBar
                 .padding(.horizontal, 14)
-                .padding(.top, 12)
-                .padding(.bottom, 8)
+                .padding(.top, 10)
+                .padding(.bottom, 10)
 
             tabPickerBar
                 .padding(.horizontal, 14)
                 .padding(.bottom, 10)
 
             ZStack(alignment: .top) { tabContent }
-                .clipped()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
         }
         .frame(width: Self.size.width, height: Self.size.height)
         .background {
@@ -72,10 +76,8 @@ struct PopoverHostView: View {
         .preferredColorScheme(.dark)
     }
 
-    static let size = CGSize(width: 420, height: 496)
-
     private var headerBar: some View {
-        HStack(spacing: 7) {
+        HStack(spacing: 6) {
             PulseLiveIndicator(
                 isActive: coordinator.isSampling && coordinator.latestSnapshot != nil,
                 pulseDate: coordinator.latestSnapshot?.timestamp
@@ -83,72 +85,90 @@ struct PopoverHostView: View {
             .accessibilityHidden(true)
 
             Text("Pulse")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.primary)
-
-            Rectangle().fill(.secondary.opacity(0.40)).frame(width: 1, height: 11)
-            Text(hardwareSummary)
+                .font(.system(size: 16, weight: .semibold))
+            Text(coordinator.isSampling ? hardwareSummary : "一時停止中")
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.secondary)
-                .monospacedDigit()
+                .padding(.leading, 2)
 
-            if !coordinator.isSampling {
-                Text("一時停止中")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            Spacer()
 
-            Spacer(minLength: 8)
-        }
-    }
-
-    private var tabPickerBar: some View {
-        PulseGlassContainer(spacing: 4) {
-            HStack(spacing: 2) {
-                ForEach(PopoverTab.allCases) { tab in
-                    tabButton(for: tab)
+            HStack(spacing: 0) {
+                Button(action: togglePause) {
+                    Image(systemName: coordinator.isSampling ? "pause.fill" : "play.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+                        .animation(
+                            PulseMotion.resolve(PulseMotion.snappy, reduceMotion: reduceMotion),
+                            value: coordinator.isSampling
+                        )
+                        .frame(width: 32, height: 28)
+                        .contentShape(Capsule())
                 }
+                .help(coordinator.isSampling ? "計測を一時停止" : "計測を再開")
+                .accessibilityLabel(coordinator.isSampling ? "計測を一時停止" : "計測を再開")
+
+                Divider().frame(height: 12)
+                Button(action: showSettings) {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 14, weight: .medium))
+                        .frame(width: 32, height: 28)
+                        .contentShape(Capsule())
+                }
+                .help("設定を開く")
+                .accessibilityLabel("設定を開く")
             }
-            .padding(3)
+            .buttonStyle(PulseControlStyle())
+            .padding(2)
             .pulseGlassCapsule()
         }
     }
 
-    private func tabButton(for tab: PopoverTab) -> some View {
-        let isSelected = selectedTab == tab
-        return Button {
-            selectTab(tab)
-        } label: {
-            Text(tab.title)
-                .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
-                .foregroundStyle(isSelected ? .primary : .secondary)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
-                .background {
-                    if isSelected {
-                        selectedTabPill
-                    }
+    private var tabPickerBar: some View {
+        HStack(spacing: 0) {
+            ForEach(PopoverTab.allCases) { tab in
+                let isSelected = selectedTab == tab
+                Button {
+                    selectTab(tab)
+                } label: {
+                    Text(tab.title)
+                        .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+                        .foregroundStyle(.primary.opacity(isSelected ? 1 : 0.78))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.92)
+                        .frame(maxWidth: .infinity, minHeight: 29)
+                        .contentShape(Capsule())
                 }
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-
-    private var selectedTabPill: some View {
-        let shape = Capsule(style: .continuous)
-        return
-            shape
-            .fill(
-                .linearGradient(
-                    colors: [.white.opacity(0.25), .white.opacity(0.12)],
-                    startPoint: .top, endPoint: .bottom)
-            )
-            .overlay {
-                shape.strokeBorder(.white.opacity(0.24), lineWidth: 0.5)
+                .buttonStyle(PulseControlStyle(isTab: true))
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
-            .matchedGeometryEffect(id: "selectedPopoverTab", in: tabNamespace)
+        }
+        .background {
+            GeometryReader { proxy in
+                let width = proxy.size.width / CGFloat(PopoverTab.allCases.count)
+                let index = PopoverTab.allCases.firstIndex(of: selectedTab) ?? 0
+                Capsule()
+                    .fill(.white.opacity(reduceTransparency ? 0.32 : 0.19))
+                    .overlay {
+                        Capsule().strokeBorder(
+                            .linearGradient(
+                                colors: [.white.opacity(0.35), .white.opacity(0.09)],
+                                startPoint: .top, endPoint: .bottom),
+                            lineWidth: 0.75)
+                    }
+                    .shadow(color: .black.opacity(0.10), radius: 2, y: 1)
+                    .frame(width: width)
+                    .offset(x: width * CGFloat(index))
+                    .animation(
+                        PulseMotion.resolve(
+                            .spring(duration: 0.30, bounce: 0.12),
+                            reduceMotion: reduceMotion), value: index)
+            }
+            .allowsHitTesting(false)
+        }
+        .padding(3)
+        .pulseGlassCapsule()
+        .accessibilityElement(children: .contain)
     }
 
     @ViewBuilder
@@ -175,13 +195,17 @@ struct PopoverHostView: View {
         .transition(
             reduceMotion
                 ? .identity
-                : .asymmetric(insertion: .opacity.combined(with: .offset(x: entryOffset)), removal: .opacity)
+                : .asymmetric(
+                    insertion: .offset(x: entryOffset).combined(with: .opacity),
+                    removal: .opacity.combined(with: .scale(scale: 0.986, anchor: .top))
+                )
         )
     }
 
     private var hardwareSummary: String {
         let coreCount = coordinator.latestSnapshot?.cpu.logicalCoreCount ?? ProcessInfo.processInfo.activeProcessorCount
-        return "\(coreCount)コア"
+        let bytes = coordinator.latestSnapshot?.memory.totalBytes ?? ProcessInfo.processInfo.physicalMemory
+        return "\(coreCount)コア · \(MetricFormatter.bytes(bytes, dataUnit: preferences.dataUnit))"
     }
 
     private func selectTab(_ tab: PopoverTab) {
@@ -189,10 +213,30 @@ struct PopoverHostView: View {
             return
         }
 
-        withAnimation(PulseMotion.resolve(PulseMotion.snappy, reduceMotion: reduceMotion)) {
-            let order = PopoverTab.allCases
-            entryOffset = order.prefix(while: { $0 != tab }).contains(selectedTab) ? 10 : -10
+        let order = PopoverTab.allCases
+        entryOffset = order.prefix(while: { $0 != tab }).contains(selectedTab) ? 14 : -14
+        withAnimation(PulseMotion.resolve(.smooth(duration: 0.23), reduceMotion: reduceMotion)) {
             selectedTab = tab
         }
+    }
+}
+
+/// ポインタを載せたときと押し込んだときの反応を分ける。
+private struct PulseControlStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
+    var isTab = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        let pressed = configuration.isPressed
+        configuration.label
+            .background(Capsule().fill(.white.opacity(pressed ? 0.18 : hovered ? 0.09 : 0)))
+            .scaleEffect(pressed && !reduceMotion ? (isTab ? 0.96 : 0.89) : 1)
+            .onHover { hovered = $0 }
+            .animation(PulseMotion.resolve(.easeOut(duration: 0.14), reduceMotion: reduceMotion), value: hovered)
+            .animation(
+                PulseMotion.resolve(
+                    pressed ? .easeOut(duration: 0.08) : PulseMotion.snappy,
+                    reduceMotion: reduceMotion), value: pressed)
     }
 }

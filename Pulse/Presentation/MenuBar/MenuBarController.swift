@@ -248,8 +248,15 @@ final class MenuBarController: NSObject {
         popover.delegate = self
         popover.contentSize = PopoverHostView.size
         let hostingController = NSHostingController(
-            rootView: PopoverHostView(coordinator: coordinator)
-                .environment(preferences)
+            rootView: PopoverHostView(
+                coordinator: coordinator,
+                togglePause: { [weak self] in self?.togglePause() },
+                showSettings: { [weak self] in
+                    self?.popover?.close()
+                    self?.openSettings()
+                }
+            )
+            .environment(preferences)
         )
         hostingController.view.wantsLayer = true
         hostingController.view.layer?.backgroundColor = NSColor.clear.cgColor

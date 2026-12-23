@@ -16,6 +16,10 @@ private let logger = Logger(category: .menuBar)
 struct PopoverTransition {
     enum Action { case open, close, wait }
 
+    static func shouldDismiss(at point: CGPoint, buttonFrame: CGRect?) -> Bool {
+        buttonFrame?.contains(point) != true
+    }
+
     private var closing = false
     private var reopen = false
 
@@ -268,12 +272,9 @@ extension MenuBarController {
     @objc private func handleClick(_ sender: NSStatusBarButton) {
         if NSApp.currentEvent?.type == .rightMouseUp {
             showContextMenu(for: sender)
-        } else {
-            togglePopover(for: sender)
+            return
         }
-    }
 
-    private func togglePopover(for sender: NSStatusBarButton) {
         switch transition.toggle(isShown: popover?.isShown == true) {
         case .close:
             popover?.close()
@@ -286,7 +287,8 @@ extension MenuBarController {
 
     private func showPopover(for sender: NSStatusBarButton) {
         let popover = NSPopover()
-        popover.behavior = .transient
+        // ボタンの押下で自動的に閉じ、指を離した時に再び開く二重処理を防ぐ。
+        popover.behavior = .applicationDefined
         popover.delegate = self
         popover.contentSize = PopoverHostView.size
         let hostingController = NSHostingController(
@@ -319,19 +321,36 @@ extension MenuBarController {
             guard let self, let observed, self.popover === observed else { return }
             self.dismissPopover()
         }
+        // macOSはステータス項目のクリックもアプリ外の操作として通知する。
+        let dismissOutside: @MainActor @Sendable () -> Void = { [weak self] in
+            let frame = self?.statusItem?.button?.window?.frame
+            if PopoverTransition.shouldDismiss(at: NSEvent.mouseLocation, buttonFrame: frame) { dismiss() }
+        }
         let dismissEvents: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown]
         let monitor = NSEvent.addGlobalMonitorForEvents(matching: dismissEvents) { _ in
-            Task { @MainActor in dismiss() }
+            Task { @MainActor in dismissOutside() }
         }
-        if let monitor {
-            popoverEventMonitors.append(monitor)
+        if let monitor { popoverEventMonitors.append(monitor) }
+
+        let local = NSEvent.addLocalMonitorForEvents(matching: [dismissEvents, .keyDown]) { [weak self] event in
+            guard let self, let window = self.popover?.contentViewController?.view.window else { return event }
+            if event.type == .keyDown {
+                if event.window === window, event.charactersIgnoringModifiers == "\u{1B}" {
+                    dismiss()
+                    return nil
+                }
+            } else if event.window !== window, event.window !== self.statusItem?.button?.window {
+                dismiss()
+            }
+            return event
         }
+        if let local { popoverEventMonitors.append(local) }
 
         popoverResignObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didResignActiveNotification,
             object: NSApp,
             queue: .main
-        ) { _ in Task { @MainActor in dismiss() } }
+        ) { _ in Task { @MainActor in dismissOutside() } }
     }
 
     private func removePopoverDismissObservers() {

@@ -12,6 +12,15 @@ import Testing
 
 @Suite("Pulse 初期テスト")
 struct PulseTests {
+    @Test("外部ディスプレイでもメニューバー自身のクリックを外側のクリックとして扱わない")
+    func distinguishesMenuBarClick() {
+        let frame = CGRect(x: -640, y: 1200, width: 160, height: 24)
+        let button = CGPoint(x: -560, y: 1212)
+        #expect(!PopoverTransition.shouldDismiss(at: button, buttonFrame: frame))
+        #expect(PopoverTransition.shouldDismiss(at: CGPoint(x: -560, y: 1199), buttonFrame: frame))
+        #expect(PopoverTransition.shouldDismiss(at: button, buttonFrame: nil))
+    }
+
     @Test("閉じるアニメーション中のクリックは終了通知で一度だけ反映する")
     func reopensAfterDelayedClose() {
         var state = PopoverTransition()

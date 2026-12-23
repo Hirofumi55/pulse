@@ -122,6 +122,19 @@ struct PulseTests {
         #expect(MetricFormatter.percentage(.greatestFiniteMagnitude) == "100%")
     }
 
+    @Test("メモリ内訳は区切りを含めて指定幅に収まり、空き領域が欠けない")
+    @MainActor
+    func memorySegmentsFit() {
+        let memory = MemoryMetrics(
+            totalBytes: 100, appBytes: 50, wiredBytes: 20, compressedBytes: 10,
+            cachedBytes: 20, freeBytes: 10, swapUsedBytes: 0, pressure: 0
+        )
+        let widths = MemoryTab.segmentWidths(memory: memory, width: 118)
+        #expect(widths == [50, 20, 10, 20, 10])
+        #expect(MemoryTab.segmentWidths(memory: nil, width: 118).isEmpty)
+        #expect(MemoryTab.segmentWidths(memory: memory, width: 4).allSatisfy { $0 == 0 })
+    }
+
     @Test("ポップオーバータブ構成と Reduce Motion 設定が正しく機能する")
     func popoverTabsAndMotionRespectAccessibility() {
         #expect(PopoverTab.allCases.map(\.title) == ["概要", "CPU", "メモリ", "ストレージ", "ネットワーク"])

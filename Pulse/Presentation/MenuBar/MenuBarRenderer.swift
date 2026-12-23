@@ -153,10 +153,10 @@ enum MenuBarRenderer {
             )
             return "↓ \(down) ↑ \(up)"
         case .diskUsage:
-            return percentageTitle(
-                prefix: showIcon ? "DSK " : "",
-                value: primaryVolume(from: snapshot.disk.volumes)?.usageRatio ?? 0
-            )
+            guard let volume = primaryVolume(from: snapshot.disk.volumes) else {
+                return placeholderTitle(for: item, showIcon: showIcon)
+            }
+            return percentageTitle(prefix: showIcon ? "DSK " : "", value: volume.usageRatio)
         case .diskIO:
             let read = ByteFormatter.string(
                 from: snapshot.disk.readBytesPerSecond,

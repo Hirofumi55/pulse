@@ -21,6 +21,17 @@ final class MetricsCoordinator {
     /// 現在サンプリングを実行しているかどうか。
     var isSampling: Bool { samplingTask != nil }
 
+    private enum Source: String, CaseIterable {
+        case cpu = "CPU"
+        case memory = "メモリ"
+        case disk = "ディスク"
+        case network = "ネットワーク"
+    }
+
+    private static let warningThreshold = 10
+    @ObservationIgnored private var failures: [Source: Int] = [:]
+    private(set) var unavailableSources: [String] = []
+
     private let maxHistoryCount: Int
     private let cpuSampler = CPUSampler()
     private let memorySampler = MemorySampler()
@@ -45,7 +56,15 @@ final class MetricsCoordinator {
         samplingInterval = interval
         samplingTask?.cancel()
         samplingTask = Task { [weak self] in
-            await self?.runLoop()
+            // 待機中に所有者を保持しない。停止後の古いタスクは結果を反映しない。
+            while !Task.isCancelled {
+                guard let delay = await self?.sampleOnce() else { return }
+                do {
+                    try await Task.sleep(for: delay)
+                } catch {
+                    return
+                }
+            }
         }
         logger.debug("Sampling started")
     }
@@ -74,76 +93,62 @@ final class MetricsCoordinator {
         }
     }
 
-    private func runLoop() async {
-        while !Task.isCancelled {
-            let snapshot = await sampleAll()
-            guard !Task.isCancelled else {
-                return
-            }
-            appendSnapshot(snapshot)
+    private func sampleOnce() async -> Duration? {
+        async let cpu = Self.read(cpuSampler, source: .cpu)
+        async let memory = Self.read(memorySampler, source: .memory)
+        async let disk = Self.read(diskSampler, source: .disk)
+        async let network = Self.read(networkSampler, source: .network)
+        let results = await (cpu, memory, disk, network)
+        guard !Task.isCancelled else { return nil }
+        recordSample(cpu: results.0, memory: results.1, disk: results.2, network: results.3)
+        return samplingInterval
+    }
 
-            do {
-                try await Task.sleep(for: samplingInterval)
-            } catch {
-                return
+    private static func read<Reader: Sampler>(_ reader: Reader, source: Source) async -> Reader.Output? {
+        do {
+            try Task.checkCancellation()
+            return try await reader.sample()
+        } catch {
+            if !Task.isCancelled {
+                // ボリューム名やパスを含み得る例外の内容はログに残さない。
+                logger.error("計測失敗: \(source.rawValue, privacy: .public)")
             }
+            return nil
         }
     }
 
-    private func sampleAll() async -> MetricsSnapshot {
-        let previousSnapshot = latestSnapshot
+    /// 1回分をまとめて確定し、失敗した項目だけ前回値を使う。
+    func recordSample(
+        cpu: CPUMetrics?, memory: MemoryMetrics?, disk: DiskMetrics?, network: NetworkMetrics?,
+        timestamp: Date = .now
+    ) {
+        recordFailure(cpu == nil, for: .cpu)
+        recordFailure(memory == nil, for: .memory)
+        recordFailure(disk == nil, for: .disk)
+        recordFailure(network == nil, for: .network)
+        let unavailable = Source.allCases.filter { failures[$0] == Self.warningThreshold }.map(\.rawValue)
+        if unavailable != unavailableSources { unavailableSources = unavailable }
 
-        async let cpu = sampleCPU(previous: previousSnapshot?.cpu)
-        async let memory = sampleMemory(previous: previousSnapshot?.memory)
-        async let disk = sampleDisk(previous: previousSnapshot?.disk)
-        async let network = sampleNetwork(previous: previousSnapshot?.network)
-
-        return MetricsSnapshot(
-            timestamp: .now,
-            cpu: await cpu,
-            memory: await memory,
-            disk: await disk,
-            network: await network
+        let snapshot = MetricsSnapshot(
+            timestamp: timestamp,
+            cpu: cpu ?? latestSnapshot?.cpu ?? Self.emptyCPU(),
+            memory: memory ?? latestSnapshot?.memory ?? Self.emptyMemory(),
+            disk: disk ?? latestSnapshot?.disk
+                ?? DiskMetrics(volumes: [], readBytesPerSecond: 0, writeBytesPerSecond: 0),
+            network: network ?? latestSnapshot?.network ?? NetworkMetrics(interfaces: [])
         )
+        appendSnapshot(snapshot)
     }
 
-    private func sampleCPU(previous: CPUMetrics?) async -> CPUMetrics {
-        do {
-            return try await cpuSampler.sample()
-        } catch {
-            logger.error("CPU sampling failed: \(String(describing: error), privacy: .public)")
-            return previous ?? Self.emptyCPU()
-        }
-    }
-
-    private func sampleMemory(previous: MemoryMetrics?) async -> MemoryMetrics {
-        do {
-            return try await memorySampler.sample()
-        } catch {
-            logger.error("Memory sampling failed: \(String(describing: error), privacy: .public)")
-            return previous ?? Self.emptyMemory()
-        }
-    }
-
-    private func sampleDisk(previous: DiskMetrics?) async -> DiskMetrics {
-        do {
-            return try await diskSampler.sample()
-        } catch {
-            logger.error("Disk sampling failed: \(String(describing: error), privacy: .public)")
-            return previous ?? DiskMetrics(volumes: [], readBytesPerSecond: 0, writeBytesPerSecond: 0)
-        }
-    }
-
-    private func sampleNetwork(previous: NetworkMetrics?) async -> NetworkMetrics {
-        do {
-            return try await networkSampler.sample()
-        } catch {
-            logger.error("Network sampling failed: \(String(describing: error), privacy: .public)")
-            return previous ?? NetworkMetrics(interfaces: [])
-        }
+    private func recordFailure(_ failed: Bool, for source: Source) {
+        failures[source] = failed ? min((failures[source] ?? 0) + 1, Self.warningThreshold) : 0
     }
 
     private func appendSnapshot(_ snapshot: MetricsSnapshot) {
+        // 時計を戻した場合は、グラフの時系列と識別子の一意性を保つ。
+        while let previous = history.last, previous.timestamp >= snapshot.timestamp {
+            history.removeLast()
+        }
         latestSnapshot = snapshot
         history.append(snapshot)
 

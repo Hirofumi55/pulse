@@ -71,12 +71,12 @@ struct MemoryTab: View {
                 .foregroundStyle(.primary.opacity(0.86))
 
             GeometryReader { proxy in
-                HStack(spacing: 2) {
-                    segment(width: proxy.size.width, bytes: appBytes, color: .teal)
-                    segment(width: proxy.size.width, bytes: wiredBytes, color: .blue)
-                    segment(width: proxy.size.width, bytes: compressedBytes, color: .purple)
-                    segment(width: proxy.size.width, bytes: cachedBytes, color: .white.opacity(0.32))
-                    segment(width: proxy.size.width, bytes: freeBytes, color: .white.opacity(0.10))
+                let colors: [Color] = [.teal, .blue, .purple, .white.opacity(0.32), .white.opacity(0.10)]
+                let widths = Self.segmentWidths(memory: latestMemory, width: proxy.size.width)
+                HStack(spacing: Self.segmentSpacing) {
+                    ForEach(widths.indices, id: \.self) { index in
+                        Rectangle().fill(colors[index]).frame(width: widths[index])
+                    }
                 }
             }
             .frame(height: 10)
@@ -129,26 +129,6 @@ struct MemoryTab: View {
         return "\(used) / \(total)"
     }
 
-    private var appBytes: UInt64 {
-        latestMemory?.appBytes ?? 0
-    }
-
-    private var wiredBytes: UInt64 {
-        latestMemory?.wiredBytes ?? 0
-    }
-
-    private var compressedBytes: UInt64 {
-        latestMemory?.compressedBytes ?? 0
-    }
-
-    private var cachedBytes: UInt64 {
-        latestMemory?.cachedBytes ?? 0
-    }
-
-    private var freeBytes: UInt64 {
-        latestMemory?.freeBytes ?? 0
-    }
-
     private func memoryText(_ title: String, bytes: UInt64?) -> some View {
         HStack {
             Text(title)
@@ -162,10 +142,17 @@ struct MemoryTab: View {
         .font(.system(size: 11, weight: .medium))
     }
 
-    private func segment(width: CGFloat, bytes: UInt64, color: Color) -> some View {
-        Rectangle()
-            .fill(color)
-            .frame(width: max(width * CGFloat(ratio(bytes)), 1))
+    private static let segmentSpacing: CGFloat = 2
+
+    /// 区切り幅を先に確保し、統計値の合計が実メモリを超えた場合も右端を欠けさせない。
+    static func segmentWidths(memory: MemoryMetrics?, width: CGFloat) -> [CGFloat] {
+        guard let memory, memory.totalBytes > 0 else { return [] }
+        let values = [
+            memory.appBytes, memory.wiredBytes, memory.compressedBytes, memory.cachedBytes, memory.freeBytes,
+        ].map { Double($0) }
+        let available = max(0, width - CGFloat(values.count - 1) * segmentSpacing)
+        let total = max(Double(memory.totalBytes), values.reduce(0, +))
+        return values.map { available * CGFloat($0 / total) }
     }
 
     private func legend(_ title: String, color: Color) -> some View {
@@ -178,13 +165,5 @@ struct MemoryTab: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
         }
-    }
-
-    private func ratio(_ bytes: UInt64) -> Double {
-        guard let total = latestMemory?.totalBytes, total > 0 else {
-            return 0
-        }
-
-        return Swift.min(Double(bytes) / Double(total), 1)
     }
 }

@@ -409,6 +409,7 @@ extension MenuBarController {
             coordinator.stop()
             logger.debug("Sampling paused from menu bar")
         } else {
+            lastStatusItemRenderDate = nil
             coordinator.start(interval: popover?.isShown == true ? .seconds(1) : preferences.samplingDuration)
             logger.debug("Sampling resumed from menu bar")
         }
@@ -478,12 +479,7 @@ extension MenuBarController: NSPopoverDelegate {
     }
 
     func popoverDidClose(_ notification: Notification) {
-        guard
-            let closedPopover = notification.object as? NSPopover,
-            closedPopover === popover
-        else {
-            return
-        }
+        guard let closedPopover = notification.object as? NSPopover, closedPopover === popover else { return }
 
         closedPopover.delegate = nil
         popover = nil
@@ -492,6 +488,10 @@ extension MenuBarController: NSPopoverDelegate {
         if transition.didClose(), let button = statusItem?.button {
             showPopover(for: button)
         } else {
+            // 長い更新間隔へ戻す前に、詳細画面で取得した最後の値を反映する。
+            if lastStatusItemRenderDate != coordinator.latestSnapshot?.timestamp {
+                updateStatusItemContent()
+            }
             applyActiveSamplingInterval()
         }
     }

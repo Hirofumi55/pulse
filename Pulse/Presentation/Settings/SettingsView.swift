@@ -11,30 +11,45 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(PreferencesStore.self) private var preferences
 
+    private static let general = String(localized: "一般")
+    private static let display = String(localized: "表示")
+    private static let updates = String(localized: "更新")
+    private static let units = String(localized: "単位")
+    private static let about = String(localized: "情報")
+
+    // 最長のタブ名に幅を合わせても、ツールバー全体が省略メニューに隠れないようにする。
+    static let minimumWidth: CGFloat = {
+        let titles = [general, display, updates, units, about]
+        let font = NSFont.systemFont(ofSize: 13, weight: .medium)
+        let longest = titles.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
+        let tabWidth = ceil(longest) + 24
+        return max(560, 140 + tabWidth * CGFloat(titles.count))
+    }()
+
     var body: some View {
         TabView {
             GeneralSettingsView()
                 .tabItem {
-                    Label("一般", systemImage: "gearshape")
+                    Label(Self.general, systemImage: "gearshape")
                 }
             DisplaySettingsView()
                 .tabItem {
-                    Label("表示", systemImage: "menubar.rectangle")
+                    Label(Self.display, systemImage: "menubar.rectangle")
                 }
             UpdateSettingsView()
                 .tabItem {
-                    Label("更新", systemImage: "arrow.triangle.2.circlepath")
+                    Label(Self.updates, systemImage: "arrow.triangle.2.circlepath")
                 }
             UnitSettingsView()
                 .tabItem {
-                    Label("単位", systemImage: "ruler")
+                    Label(Self.units, systemImage: "ruler")
                 }
             AboutView()
                 .tabItem {
-                    Label("情報", systemImage: "info.circle")
+                    Label(Self.about, systemImage: "info.circle")
                 }
         }
-        .frame(minWidth: 560, minHeight: 420)
+        .frame(minWidth: Self.minimumWidth, minHeight: 420)
         .background {
             PulseGlassBackdrop(opacity: 0.22)
         }

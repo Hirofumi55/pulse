@@ -16,11 +16,14 @@ struct UpdateSettingsView: View {
         let isUpdateConfigured = Bundle.main.isSparkleUpdateConfigured
         let updateConfigurationStatus = Bundle.main.sparkleUpdateConfigurationStatus
 
+        let automaticHint =
+            isUpdateConfigured ? String(localized: "Sparkle による自動確認を切り替えます。") : updateConfigurationStatus
+        let checkHint = isUpdateConfigured ? String(localized: "新しいバージョンの有無を確認します。") : updateConfigurationStatus
         Form {
             Section("サンプリング") {
                 Picker("更新頻度", selection: samplingIntervalBinding) {
                     ForEach(PreferencesStore.allowedSamplingIntervals, id: \.self) { interval in
-                        Text(intervalTitle(interval))
+                        Text(MetricFormatter.interval(interval))
                             .tag(interval)
                     }
                 }
@@ -30,18 +33,14 @@ struct UpdateSettingsView: View {
             Section("アップデート") {
                 Toggle("自動的に確認", isOn: automaticUpdateBinding)
                     .disabled(!isUpdateConfigured)
-                    .help(isUpdateConfigured ? "Sparkle による自動確認を切り替えます。" : updateConfigurationStatus)
-                    .accessibilityHint(
-                        isUpdateConfigured ? "Sparkle による自動確認を切り替えます。" : updateConfigurationStatus
-                    )
+                    .help(automaticHint)
+                    .accessibilityHint(automaticHint)
                 Button("今すぐ確認") {
                     NotificationCenter.default.post(name: .pulseCheckForUpdates, object: nil)
                 }
                 .disabled(!isUpdateConfigured)
-                .help(isUpdateConfigured ? "新しいバージョンの有無を確認します。" : updateConfigurationStatus)
-                .accessibilityHint(
-                    isUpdateConfigured ? "新しいバージョンの有無を確認します。" : updateConfigurationStatus
-                )
+                .help(checkHint)
+                .accessibilityHint(checkHint)
 
                 if !isUpdateConfigured {
                     Text(updateConfigurationStatus)
@@ -71,14 +70,6 @@ struct UpdateSettingsView: View {
             preferences.automaticallyChecksForUpdates = newValue
         }
     }
-
-    private func intervalTitle(_ interval: Double) -> String {
-        if interval == floor(interval) {
-            return "\(Int(interval))秒"
-        }
-
-        return String(format: "%.1f秒", interval)
-    }
 }
 
 extension Notification.Name {
@@ -98,7 +89,7 @@ extension Bundle {
         case (.none, .some(let build)):
             build
         case (.none, .none):
-            "不明"
+            String(localized: "不明")
         }
     }
 }

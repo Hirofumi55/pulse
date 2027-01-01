@@ -10,6 +10,9 @@ import SwiftUI
 
 /// ストレージ容量と I/O を表示するタブ。
 struct StorageTab: View {
+    private static let readLabel = String(localized: "読込")
+    private static let writeLabel = String(localized: "書込")
+
     let coordinator: MetricsCoordinator
     let preferences: PreferencesStore
 
@@ -22,7 +25,7 @@ struct StorageTab: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                MetricCard(title: "ディスクI/O", value: ioValue, subtitle: ioSubtitle, tint: .purple) {
+                MetricCard(title: String(localized: "ディスクI/O"), value: ioValue, subtitle: ioSubtitle, tint: .purple) {
                     ioChart
                 }
 
@@ -54,12 +57,12 @@ struct StorageTab: View {
 
     private var ioSubtitle: String {
         guard let disk = coordinator.latestSnapshot?.disk else {
-            return "待機中"
+            return String(localized: "待機中")
         }
 
         let read = MetricFormatter.bytesPerSecond(disk.readBytesPerSecond, dataUnit: preferences.dataUnit)
         let write = MetricFormatter.bytesPerSecond(disk.writeBytesPerSecond, dataUnit: preferences.dataUnit)
-        return "読込 \(read) · 書込 \(write)"
+        return String(localized: "読込 \(read) · 書込 \(write)")
     }
 
     private var ioChart: some View {
@@ -83,7 +86,7 @@ struct StorageTab: View {
                     x: .value("時刻", point.timestamp),
                     y: .value("読込", point.disk.readBytesPerSecond)
                 )
-                .foregroundStyle(by: .value("種別", "読込"))
+                .foregroundStyle(by: .value("種別", Self.readLabel))
                 .lineStyle(StrokeStyle(lineWidth: 1.6, lineCap: .round))
                 .interpolationMethod(.monotone)
 
@@ -91,12 +94,12 @@ struct StorageTab: View {
                     x: .value("時刻", point.timestamp),
                     y: .value("書込", point.disk.writeBytesPerSecond)
                 )
-                .foregroundStyle(by: .value("種別", "書込"))
+                .foregroundStyle(by: .value("種別", Self.writeLabel))
                 .lineStyle(StrokeStyle(lineWidth: 1.6, lineCap: .round))
                 .interpolationMethod(.monotone)
             }
         }
-        .chartForegroundStyleScale(["読込": Color.teal, "書込": Color.purple])
+        .chartForegroundStyleScale([Self.readLabel: Color.teal, Self.writeLabel: Color.purple])
         .chartLegend(position: .bottom, alignment: .leading, spacing: 8)
         .chartXAxis(.hidden)
         .chartYAxis(.hidden)

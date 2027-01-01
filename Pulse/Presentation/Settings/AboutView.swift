@@ -26,7 +26,7 @@ struct AboutView: View {
 
             Section("リンク") {
                 linkRow(title: "GitHub", urlString: "https://github.com/Hirofumi55/pulse")
-                linkRow(title: "Issues", urlString: "https://github.com/Hirofumi55/pulse/issues")
+                linkRow(title: String(localized: "Issues"), urlString: "https://github.com/Hirofumi55/pulse/issues")
             }
 
             Section("ライセンス") {

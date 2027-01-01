@@ -168,8 +168,8 @@ final class MenuBarController: NSObject {
         statusItem.button?.font = NSFont.monospacedSystemFont(ofSize: 11, weight: .regular)
         statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         statusItem.button?.toolTip = "Pulse"
-        statusItem.button?.setAccessibilityLabel("Pulse システムモニター")
-        statusItem.button?.setAccessibilityHelp("クリックで詳細を開き、右クリックでメニューを開きます。")
+        statusItem.button?.setAccessibilityLabel(String(localized: "Pulse システムモニター"))
+        statusItem.button?.setAccessibilityHelp(String(localized: "クリックで詳細を開き、右クリックでメニューを開きます。"))
         self.statusItem = statusItem
 
         updateStatusItemContent(force: true)
@@ -194,8 +194,7 @@ final class MenuBarController: NSObject {
             showIcon: preferences.showMenuBarIcons,
             dataUnit: preferences.dataUnit
         )
-        let warning = warnedSources.isEmpty ? "" : "計測失敗（" + warnedSources.joined(separator: "、") + "）。"
-        let accessibilityValue = warning + (title.isEmpty ? "取得待ち" : title)
+        let accessibilityValue = MenuBarRenderer.accessibilityValue(title: title, warnedSources: warnedSources)
         let timestamp = coordinator.latestSnapshot?.timestamp.timeIntervalSinceReferenceDate ?? 0
         let identifier = [
             preferences.menuBarDisplayStyle.rawValue,
@@ -386,10 +385,13 @@ extension MenuBarController {
         dismissPopover()
 
         let menu = NSMenu()
-        menu.addItem(NSMenuItem(title: "設定...", action: #selector(openSettings), keyEquivalent: ","))
-        menu.addItem(NSMenuItem(title: isPaused ? "再開" : "一時停止", action: #selector(togglePause), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: String(localized: "設定..."), action: #selector(openSettings), keyEquivalent: ","))
+        menu.addItem(
+            NSMenuItem(
+                title: isPaused ? String(localized: "再開") : String(localized: "一時停止"), action: #selector(togglePause),
+                keyEquivalent: ""))
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "終了", action: #selector(quit), keyEquivalent: "q"))
+        menu.addItem(NSMenuItem(title: String(localized: "終了"), action: #selector(quit), keyEquivalent: "q"))
 
         for item in menu.items {
             item.target = self

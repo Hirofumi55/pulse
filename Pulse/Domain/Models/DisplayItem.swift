@@ -32,21 +32,21 @@ enum DisplayItem: String, CaseIterable, Codable, Sendable, Identifiable {
         rawValue
     }
 
-    /// UI に表示する日本語名。
+    /// UI に表示する名前。
     var displayName: String {
         switch self {
         case .cpuUsage:
-            "CPU使用率"
+            String(localized: "CPU使用率")
         case .memoryUsage:
-            "メモリ使用率"
+            String(localized: "メモリ使用率")
         case .networkSpeed:
-            "ネットワーク速度"
+            String(localized: "ネットワーク速度")
         case .diskUsage:
-            "ディスク使用率"
+            String(localized: "ディスク使用率")
         case .diskIO:
-            "ディスクI/O"
+            String(localized: "ディスクI/O")
         case .gpuUsage:
-            "GPU使用率"
+            String(localized: "GPU使用率")
         }
     }
 

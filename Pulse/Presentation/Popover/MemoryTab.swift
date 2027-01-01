@@ -25,7 +25,7 @@ struct MemoryTab: View {
                 memoryCompositionCard
 
                 MetricCard(
-                    title: "使用率の推移",
+                    title: String(localized: "使用率の推移"),
                     value: latestMemory.map { MetricFormatter.percentage($0.usageRatio) } ?? "--",
                     subtitle: memoryTotalSubtitle,
                     tint: .teal
@@ -43,13 +43,13 @@ struct MemoryTab: View {
 
     private var summaryCard: some View {
         HStack(spacing: 14) {
-            GaugeView(value: latestMemory?.pressure ?? 0, title: "圧力", tint: pressureTint)
+            GaugeView(value: latestMemory?.pressure ?? 0, title: String(localized: "圧力"), tint: pressureTint)
 
             VStack(alignment: .leading, spacing: 8) {
-                memoryText("使用中", bytes: latestMemory?.usedBytes)
-                memoryText("キャッシュ", bytes: latestMemory?.cachedBytes)
-                memoryText("空き", bytes: latestMemory?.freeBytes)
-                memoryText("スワップ", bytes: latestMemory?.swapUsedBytes)
+                memoryText(String(localized: "使用中"), bytes: latestMemory?.usedBytes)
+                memoryText(String(localized: "キャッシュ"), bytes: latestMemory?.cachedBytes)
+                memoryText(String(localized: "空き"), bytes: latestMemory?.freeBytes)
+                memoryText(String(localized: "スワップ"), bytes: latestMemory?.swapUsedBytes)
             }
         }
         .padding(12)
@@ -85,11 +85,11 @@ struct MemoryTab: View {
                 PulseMotion.resolve(PulseMotion.smooth, reduceMotion: reduceMotion), value: latestMemory?.usedBytes)
 
             HStack(spacing: 10) {
-                legend("App", color: .teal)
-                legend("確保", color: .blue)
-                legend("圧縮", color: .purple)
-                legend("キャッシュ", color: .white.opacity(0.45))
-                legend("空き", color: .white.opacity(0.18))
+                legend(String(localized: "App"), color: .teal)
+                legend(String(localized: "確保"), color: .blue)
+                legend(String(localized: "圧縮"), color: .purple)
+                legend(String(localized: "キャッシュ"), color: .white.opacity(0.45))
+                legend(String(localized: "空き"), color: .white.opacity(0.18))
             }
         }
         .padding(12)
@@ -121,7 +121,7 @@ struct MemoryTab: View {
 
     private var memoryTotalSubtitle: String {
         guard let latestMemory else {
-            return "取得待ち"
+            return String(localized: "取得待ち")
         }
 
         let used = MetricFormatter.bytes(latestMemory.usedBytes, dataUnit: preferences.dataUnit)
@@ -164,6 +164,7 @@ struct MemoryTab: View {
                 .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
+                .minimumScaleFactor(0.92)
         }
     }
 }

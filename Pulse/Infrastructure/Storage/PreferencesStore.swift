@@ -21,7 +21,7 @@ enum DataUnit: String, CaseIterable, Codable, Identifiable, Sendable {
         rawValue
     }
 
-    /// UI に表示する日本語名。
+    /// UI に表示する名前。
     var displayName: String {
         switch self {
         case .si:
@@ -48,15 +48,15 @@ enum AppearanceMode: String, CaseIterable, Codable, Identifiable, Sendable {
         rawValue
     }
 
-    /// UI に表示する日本語名。
+    /// UI に表示する名前。
     var displayName: String {
         switch self {
         case .system:
-            "自動"
+            String(localized: "自動")
         case .light:
-            "ライト"
+            String(localized: "ライト")
         case .dark:
-            "ダーク"
+            String(localized: "ダーク")
         }
     }
 }

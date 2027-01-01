@@ -33,9 +33,11 @@ struct CPUTab: View {
                 summaryCard
 
                 MetricCard(
-                    title: "使用率の推移",
+                    title: String(localized: "使用率の推移"),
                     value: cpu.map { MetricFormatter.percentage($0.totalUsage) } ?? "--",
-                    subtitle: cpu.map { "物理 \($0.physicalCoreCount) コア · 論理 \($0.logicalCoreCount) コア" } ?? "取得待ち",
+                    subtitle: cpu.map {
+                        String(localized: "物理 \($0.physicalCoreCount) コア · 論理 \($0.logicalCoreCount) コア")
+                    } ?? String(localized: "取得待ち"),
                     tint: InspectorTint.amber
                 ) {
                     SparklineChart(snapshots: history, tint: InspectorTint.amber, yDomain: 0...100) { snapshot in
@@ -53,12 +55,12 @@ struct CPUTab: View {
 
     private var summaryCard: some View {
         HStack(spacing: 14) {
-            GaugeView(value: cpu?.totalUsage ?? 0, title: "合計", tint: InspectorTint.amber)
+            GaugeView(value: cpu?.totalUsage ?? 0, title: String(localized: "合計"), tint: InspectorTint.amber)
 
             VStack(alignment: .leading, spacing: 10) {
-                usageRow("ユーザー", value: cpu?.userUsage ?? 0, color: InspectorTint.amber)
-                usageRow("システム", value: cpu?.systemUsage ?? 0, color: InspectorTint.lavender)
-                usageRow("アイドル", value: cpu?.idleUsage ?? 0, color: .white.opacity(0.32))
+                usageRow(String(localized: "ユーザー"), value: cpu?.userUsage ?? 0, color: InspectorTint.amber)
+                usageRow(String(localized: "システム"), value: cpu?.systemUsage ?? 0, color: InspectorTint.lavender)
+                usageRow(String(localized: "アイドル"), value: cpu?.idleUsage ?? 0, color: .white.opacity(0.32))
             }
         }
         .padding(12)

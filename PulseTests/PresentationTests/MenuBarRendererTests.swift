@@ -13,6 +13,16 @@ import Testing
 
 @Suite("Menu Bar Renderer Tests")
 struct MenuBarRendererTests {
+    @Test("計測失敗の読み上げには項目名と取得済みの値を含める")
+    func accessibilityWarning() {
+        let reading = "CPU 42%"
+        let value = MenuBarRenderer.accessibilityValue(title: reading, warnedSources: ["ディスク"])
+        #expect(value.contains(String(localized: "ディスク")))
+        #expect(value.contains(reading))
+        #expect(MenuBarRenderer.accessibilityValue(title: reading, warnedSources: []) == reading)
+        #expect(MenuBarRenderer.accessibilityValue(title: "", warnedSources: []) == String(localized: "取得待ち"))
+    }
+
     @Test("Renderer creates placeholder titles")
     func createsPlaceholderTitles() {
         #expect(MenuBarRenderer.title(for: .cpuUsage, snapshot: nil, showIcon: true, dataUnit: .iec) == "CPU --%")
@@ -27,8 +37,12 @@ struct MenuBarRendererTests {
         #expect(title(for: .cpuUsage, snapshot: snapshot, dataUnit: .iec) == "CPU 42%")
         #expect(title(for: .memoryUsage, snapshot: snapshot, dataUnit: .iec) == "MEM 50%")
         #expect(title(for: .diskUsage, snapshot: snapshot, dataUnit: .iec) == "DSK 75%")
-        #expect(title(for: .networkSpeed, snapshot: snapshot, dataUnit: .si) == "↓ 2.5M ↑ 154K")
-        #expect(title(for: .diskIO, snapshot: snapshot, dataUnit: .iec) == "↓ 1.0M ↑ 512K")
+        #expect(
+            title(for: .networkSpeed, snapshot: snapshot, dataUnit: .si)
+                == "↓ 2\(Locale.current.decimalSeparator ?? ".")5M ↑ 154K")
+        #expect(
+            title(for: .diskIO, snapshot: snapshot, dataUnit: .iec)
+                == "↓ 1\(Locale.current.decimalSeparator ?? ".")0M ↑ 512K")
     }
 
     @Test("Renderer handles non-finite values without crashing")
@@ -72,7 +86,7 @@ struct MenuBarRendererTests {
             dataUnit: .si
         )
 
-        #expect(title == "CPU 42%  MEM 50%  ↓ 2.5M ↑ 154K")
+        #expect(title == "CPU 42%  MEM 50%  ↓ 2\(Locale.current.decimalSeparator ?? ".")5M ↑ 154K")
     }
 
     @Test("Renderer creates graphic menu bar images")

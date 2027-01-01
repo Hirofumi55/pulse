@@ -23,15 +23,15 @@ enum MenuBarDisplayStyle: String, CaseIterable, Codable, Identifiable, Sendable 
         rawValue
     }
 
-    /// UI に表示する日本語名。
+    /// UI に表示する名前。
     var displayName: String {
         switch self {
         case .bar:
-            "バー"
+            String(localized: "バー")
         case .graph:
-            "グラフ"
+            String(localized: "グラフ")
         case .text:
-            "数値"
+            String(localized: "数値")
         }
     }
 }
@@ -49,13 +49,13 @@ enum MenuBarBarLayout: String, CaseIterable, Codable, Identifiable, Sendable {
         rawValue
     }
 
-    /// UI に表示する日本語名。
+    /// UI に表示する名前。
     var displayName: String {
         switch self {
         case .vertical:
-            "縦バー"
+            String(localized: "縦バー")
         case .horizontal:
-            "横バー"
+            String(localized: "横バー")
         }
     }
 }

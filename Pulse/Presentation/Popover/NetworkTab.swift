@@ -12,6 +12,9 @@ import SwiftUI
 struct NetworkTab: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private static let downloadLabel = String(localized: "受信")
+    private static let uploadLabel = String(localized: "送信")
+
     let coordinator: MetricsCoordinator
     let preferences: PreferencesStore
 
@@ -25,7 +28,9 @@ struct NetworkTab: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                MetricCard(title: "通信速度", value: downloadValue, subtitle: uploadSubtitle, tint: .cyan) {
+                MetricCard(
+                    title: String(localized: "通信速度"), value: downloadValue, subtitle: uploadSubtitle, tint: .cyan
+                ) {
                     speedChart
                 }
 
@@ -56,11 +61,11 @@ struct NetworkTab: View {
 
     private var uploadSubtitle: String {
         guard let network = coordinator.latestSnapshot?.network else {
-            return "待機中"
+            return String(localized: "待機中")
         }
 
         let upload = MetricFormatter.bytesPerSecond(network.totalUploadBytesPerSecond, dataUnit: preferences.dataUnit)
-        return "送信 \(upload)"
+        return String(localized: "送信 \(upload)")
     }
 
     private var speedChart: some View {
@@ -90,12 +95,12 @@ struct NetworkTab: View {
                 .interpolationMethod(.monotone)
 
                 LinePlot(points, x: .value("時刻", \.timestamp), y: .value("受信", \.download))
-                    .foregroundStyle(by: .value("方向", "受信"))
+                    .foregroundStyle(by: .value("方向", Self.downloadLabel))
                     .lineStyle(stroke)
                     .interpolationMethod(.monotone)
 
                 LinePlot(points, x: .value("時刻", \.timestamp), y: .value("送信", \.upload))
-                    .foregroundStyle(by: .value("方向", "送信"))
+                    .foregroundStyle(by: .value("方向", Self.uploadLabel))
                     .lineStyle(stroke)
                     .interpolationMethod(.monotone)
             } else {
@@ -109,18 +114,18 @@ struct NetworkTab: View {
                     .interpolationMethod(.monotone)
 
                     LineMark(x: .value("時刻", point.timestamp), y: .value("受信", point.download))
-                        .foregroundStyle(by: .value("方向", "受信"))
+                        .foregroundStyle(by: .value("方向", Self.downloadLabel))
                         .lineStyle(stroke)
                         .interpolationMethod(.monotone)
 
                     LineMark(x: .value("時刻", point.timestamp), y: .value("送信", point.upload))
-                        .foregroundStyle(by: .value("方向", "送信"))
+                        .foregroundStyle(by: .value("方向", Self.uploadLabel))
                         .lineStyle(stroke)
                         .interpolationMethod(.monotone)
                 }
             }
         }
-        .chartForegroundStyleScale(["受信": Color.cyan, "送信": Color.indigo])
+        .chartForegroundStyleScale([Self.downloadLabel: Color.cyan, Self.uploadLabel: Color.indigo])
         .chartLegend(position: .bottom, alignment: .leading, spacing: 8)
         .chartXAxis(.hidden)
         .chartYAxis(.hidden)
@@ -141,7 +146,7 @@ struct NetworkTab: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(interface.displayName)
                         .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                    Text(interface.isActive ? "接続中" : "待機中")
+                    Text(interface.isActive ? String(localized: "接続中") : String(localized: "待機中"))
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(interface.isActive ? .secondary : .tertiary)
                 }

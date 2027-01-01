@@ -92,15 +92,18 @@ struct OverviewTab: View {
             capacityRows
             separator
             activityRow(
-                Metric(title: "ネットワーク", icon: "globe", tab: .network), samples: samples,
-                first: Flow(key: \.network.totalDownloadBytesPerSecond, spoken: "受信", symbol: "arrow.down"),
-                second: Flow(key: \.network.totalUploadBytesPerSecond, spoken: "送信", symbol: "arrow.up")
+                Metric(title: String(localized: "ネットワーク"), icon: "globe", tab: .network), samples: samples,
+                first: Flow(
+                    key: \.network.totalDownloadBytesPerSecond, spoken: String(localized: "受信"), symbol: "arrow.down"),
+                second: Flow(
+                    key: \.network.totalUploadBytesPerSecond, spoken: String(localized: "送信"), symbol: "arrow.up")
             )
             separator
             activityRow(
-                Metric(title: "ディスク I/O", icon: "arrow.up.arrow.down.square", tab: .storage), samples: samples,
-                first: Flow(key: \.disk.readBytesPerSecond, spoken: "読込"),
-                second: Flow(key: \.disk.writeBytesPerSecond, spoken: "書込")
+                Metric(title: String(localized: "ディスク I/O"), icon: "arrow.up.arrow.down.square", tab: .storage),
+                samples: samples,
+                first: Flow(key: \.disk.readBytesPerSecond, spoken: String(localized: "読込")),
+                second: Flow(key: \.disk.writeBytesPerSecond, spoken: String(localized: "書込"))
             )
         }
         .padding(4)
@@ -115,9 +118,10 @@ struct OverviewTab: View {
 
     private var cpuRow: some View {
         let cpu = latest?.cpu
-        let detail = "ユーザー \(percent(cpu?.userUsage))　システム \(percent(cpu?.systemUsage))"
+        let detail = String(localized: "ユーザー \(percent(cpu?.userUsage))　システム \(percent(cpu?.systemUsage))")
         return metricRow(
-            Metric(title: "CPU", icon: "cpu", tab: .cpu), value: "\(percent(cpu?.totalUsage))、\(detail)"
+            Metric(title: "CPU", icon: "cpu", tab: .cpu),
+            value: String(localized: "\(percent(cpu?.totalUsage))、\(detail)")
         ) {
             CoreLoadBars(values: cpu?.perCoreUsage ?? [])
         } readout: {
@@ -129,9 +133,12 @@ struct OverviewTab: View {
         let memory = latest?.memory
         let volumes = latest?.disk.volumes ?? []
         let volume = volumes.first(where: \.isInternal) ?? volumes.first
-        let storageMetric = Metric(title: "ストレージ", icon: "internaldrive", tab: .storage)
+        let storageMetric = Metric(title: String(localized: "ストレージ"), icon: "internaldrive", tab: .storage)
         return Group {
-            metricRow(Metric(title: "メモリ", icon: "memorychip", tab: .memory), value: percent(memory?.usageRatio)) {
+            metricRow(
+                Metric(title: String(localized: "メモリ"), icon: "memorychip", tab: .memory),
+                value: percent(memory?.usageRatio)
+            ) {
                 CapacityMeter(ratio: memory?.usageRatio, tint: InspectorTint.aqua)
             } readout: {
                 number(percent(memory?.usageRatio))
@@ -156,7 +163,7 @@ struct OverviewTab: View {
         let secondRate = rate(latest?[keyPath: second.key])
         return metricRow(
             metric,
-            value: "\(first.spoken) \(firstRate)、\(second.spoken) \(secondRate)"
+            value: String(localized: "\(first.spoken) \(firstRate)、\(second.spoken) \(secondRate)")
         ) {
             VStack(spacing: 3) {
                 HistoryTrace(
@@ -183,8 +190,10 @@ struct OverviewTab: View {
                     .foregroundStyle(tint)
             } else {
                 Text(flow.spoken).font(.system(size: 10)).foregroundStyle(.secondary)
+                    .minimumScaleFactor(0.84)
             }
             Text(value).font(.system(size: 12, weight: .medium)).monospacedDigit()
+                .minimumScaleFactor(0.8)
                 .frame(minWidth: 55, alignment: .trailing)
                 .contentTransition(reduceMotion ? .identity : .numericText())
                 .animation(PulseMotion.resolve(PulseMotion.numeric, reduceMotion: reduceMotion), value: value)
@@ -204,11 +213,13 @@ struct OverviewTab: View {
                         .font(.system(size: 16, weight: .medium))
                         .foregroundStyle(metric.tint)
                         .frame(width: 20)
-                    Text(metric.title).font(.system(size: 12.5, weight: .medium))
+                    Text(metric.title).font(.system(size: 12.5, weight: .medium)).minimumScaleFactor(0.75)
                 }
                 .frame(width: 104, alignment: .leading)
                 meter().frame(maxWidth: .infinity)
-                readout().frame(width: 92, alignment: .trailing)
+                readout()
+                    .fixedSize(horizontal: true, vertical: false)
+                    .frame(minWidth: 92, alignment: .trailing)
             }
             .lineLimit(1)
             .padding(.horizontal, 10)
@@ -312,7 +323,7 @@ private struct CPUHistory: View {
                         Spacer()
                         guide("")
                         Spacer()
-                        guide("0%")
+                        guide(MetricFormatter.percentage(0))
                     }
                     ZStack {
                         HistoryTrace(
@@ -344,8 +355,8 @@ private struct CPUHistory: View {
             }
 
             HStack(spacing: 20) {
-                legend("ユーザー", value: current?.cpu.userUsage, color: InspectorTint.amber)
-                legend("システム", value: current?.cpu.systemUsage, color: InspectorTint.lavender)
+                legend(String(localized: "ユーザー"), value: current?.cpu.userUsage, color: InspectorTint.amber)
+                legend(String(localized: "システム"), value: current?.cpu.systemUsage, color: InspectorTint.lavender)
             }
         }
     }

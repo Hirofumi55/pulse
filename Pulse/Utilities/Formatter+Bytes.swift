@@ -21,7 +21,8 @@ enum ByteFormatter {
     static func string(
         from bytes: UInt64,
         dataUnit: DataUnit,
-        unitStyle: UnitStyle = .standard
+        unitStyle: UnitStyle = .standard,
+        locale: Locale = .autoupdatingCurrent
     ) -> String {
         let base = dataUnit == .si ? 1000.0 : 1024.0
         let units = units(for: unitStyle)
@@ -33,6 +34,7 @@ enum ByteFormatter {
             unitIndex += 1
         }
 
+        let decimal = FloatingPointFormatStyle<Double>.number.locale(locale).precision(.fractionLength(1))
         if unitIndex == 0 {
             return "\(Int(value))\(units[unitIndex])"
         }
@@ -40,21 +42,22 @@ enum ByteFormatter {
         if value >= 10 {
             let roundedValue = value.rounded()
             if roundedValue >= base, unitIndex < units.count - 1 {
-                return String(format: "%.1f%@", roundedValue / base, units[unitIndex + 1])
+                return (roundedValue / base).formatted(decimal) + units[unitIndex + 1]
             }
             return "\(Int(roundedValue))\(units[unitIndex])"
         }
 
-        return String(format: "%.1f%@", value, units[unitIndex])
+        return value.formatted(decimal) + units[unitIndex]
     }
 
     /// 1秒あたりのバイト数を読みやすい単位に変換する。
     static func rateString(
         from bytes: UInt64,
         dataUnit: DataUnit,
-        unitStyle: UnitStyle = .standard
+        unitStyle: UnitStyle = .standard,
+        locale: Locale = .autoupdatingCurrent
     ) -> String {
-        "\(string(from: bytes, dataUnit: dataUnit, unitStyle: unitStyle))/s"
+        "\(string(from: bytes, dataUnit: dataUnit, unitStyle: unitStyle, locale: locale))/s"
     }
 
     private static func units(for unitStyle: UnitStyle) -> [String] {

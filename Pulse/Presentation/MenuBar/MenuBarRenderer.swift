@@ -22,6 +22,15 @@ struct MenuBarRenderOptions: Equatable, Sendable {
 
 /// メニューバーに表示する短いメトリクス文字列を生成する。
 enum MenuBarRenderer {
+    /// 読み上げ時だけ、取得に失敗した計測項目の名前を現地語に変換する。
+    static func accessibilityValue(title: String, warnedSources: [String]) -> String {
+        let reading = title.isEmpty ? String(localized: "取得待ち") : title
+        guard !warnedSources.isEmpty else { return reading }
+        let sources = warnedSources.map { Bundle.main.localizedString(forKey: $0, value: nil, table: nil) }
+            .formatted(.list(type: .and))
+        return String(localized: "計測失敗（\(sources)）。\(reading)")
+    }
+
     @MainActor
     private static var titleAttributes: [NSAttributedString.Key: Any] {
         [

@@ -1,0 +1,8 @@
+{
+  "sourceLanguage" : "ja",
+  "strings" : {
+    "CFBundleDisplayName" : {"localizations":{"ja":{"stringUnit":{"state":"translated","value":"Pulse"}},"en":{"stringUnit":{"state":"translated","value":"Pulse"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"Pulse"}},"ko":{"stringUnit":{"state":"translated","value":"Pulse"}},"es-MX":{"stringUnit":{"state":"translated","value":"Pulse"}},"pt-BR":{"stringUnit":{"state":"translated","value":"Pulse"}}}},
+    "CFBundleName" : {"localizations":{"ja":{"stringUnit":{"state":"translated","value":"Pulse"}},"en":{"stringUnit":{"state":"translated","value":"Pulse"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"Pulse"}},"ko":{"stringUnit":{"state":"translated","value":"Pulse"}},"es-MX":{"stringUnit":{"state":"translated","value":"Pulse"}},"pt-BR":{"stringUnit":{"state":"translated","value":"Pulse"}}}}
+  },
+  "version" : "1.0"
+}

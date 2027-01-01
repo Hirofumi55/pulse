@@ -70,7 +70,7 @@ struct DisplaySettingsView: View {
 
                 Picker("更新頻度", selection: samplingIntervalBinding) {
                     ForEach(PreferencesStore.allowedSamplingIntervals, id: \.self) { interval in
-                        Text(intervalTitle(interval))
+                        Text(MetricFormatter.interval(interval))
                             .tag(interval)
                     }
                 }
@@ -93,26 +93,26 @@ struct DisplaySettingsView: View {
                     HStack {
                         Text("背景の濃さ")
                         Spacer()
-                        Text("\(Int((preferences.popoverBackgroundOpacity * 100).rounded()))%")
+                        Text(MetricFormatter.percentage(preferences.popoverBackgroundOpacity))
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
                     }
 
                     Slider(value: popoverOpacityBinding, in: 0.08...0.9, step: 0.01)
                         .accessibilityLabel("背景の濃さ")
-                        .accessibilityValue("\(Int((preferences.popoverBackgroundOpacity * 100).rounded()))%")
+                        .accessibilityValue(MetricFormatter.percentage(preferences.popoverBackgroundOpacity))
 
                     HStack {
                         Text("ブラー強度")
                         Spacer()
-                        Text("\(popoverBlurPercentage)%")
+                        Text(MetricFormatter.percentage(Double(popoverBlurPercentage) / 100))
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
                     }
 
                     Slider(value: popoverBlurBinding, in: 0...30, step: 1)
                         .accessibilityLabel("背景ブラー強度")
-                        .accessibilityValue("\(popoverBlurPercentage)%")
+                        .accessibilityValue(MetricFormatter.percentage(Double(popoverBlurPercentage) / 100))
 
                     popoverOpacityPreview
                 }
@@ -179,10 +179,10 @@ struct DisplaySettingsView: View {
 
     private var verticalPercentageHelp: String {
         if preferences.menuBarBarLayout == .horizontal {
-            return "横バーではラベルを優先するため、パーセント表示は縦バーでのみ使えます。"
+            return String(localized: "横バーではラベルを優先するため、パーセント表示は縦バーでのみ使えます。")
         }
 
-        return "縦バーの中に現在値のパーセントを表示します。"
+        return String(localized: "縦バーの中に現在値のパーセントを表示します。")
     }
 
     private var popoverBlurPercentage: Int {
@@ -213,7 +213,7 @@ struct DisplaySettingsView: View {
                         Text("CPU負荷")
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(.secondary)
-                        Text("34%")
+                        Text(MetricFormatter.percentage(0.34))
                             .font(.system(size: 16, weight: .semibold, design: .rounded))
                             .foregroundStyle(.primary)
                             .monospacedDigit()
@@ -245,14 +245,6 @@ struct DisplaySettingsView: View {
         }
         .frame(height: 70)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-    }
-
-    private func intervalTitle(_ interval: Double) -> String {
-        if interval == floor(interval) {
-            return "\(Int(interval))秒"
-        }
-
-        return String(format: "%.1f秒", interval)
     }
 
     private func displayBinding(for item: DisplayItem) -> Binding<Bool> {
@@ -339,18 +331,18 @@ struct DisplaySettingsView: View {
 
     private func displayHint(for item: DisplayItem) -> String {
         if !item.isAvailableInPhase1 {
-            return "次フェーズで対応予定です。"
+            return String(localized: "次フェーズで対応予定です。")
         }
 
         if preferences.displayedItems.contains(item), preferences.displayedItems.count == 1 {
-            return "メニューバーには少なくとも1項目が必要です。"
+            return String(localized: "メニューバーには少なくとも1項目が必要です。")
         }
 
         if !preferences.displayedItems.contains(item), preferences.displayedItems.count >= 4 {
-            return "メニューバーに表示できる項目は最大4件です。"
+            return String(localized: "メニューバーに表示できる項目は最大4件です。")
         }
 
-        return "メニューバーに表示する項目を切り替えます。"
+        return String(localized: "メニューバーに表示する項目を切り替えます。")
     }
 }
 
@@ -425,7 +417,7 @@ private struct MenuBarPreviewView: View {
     }
 
     private var accessibilityValue: String {
-        "\(preferences.menuBarDisplayStyle.displayName)、\(title)"
+        String(localized: "\(preferences.menuBarDisplayStyle.displayName)、\(title)")
     }
 
     private var renderOptions: MenuBarRenderOptions {

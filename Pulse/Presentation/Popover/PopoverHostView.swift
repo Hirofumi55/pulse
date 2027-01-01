@@ -22,15 +22,15 @@ enum PopoverTab: String, CaseIterable, Identifiable, Sendable {
     var title: String {
         switch self {
         case .overview:
-            "概要"
+            String(localized: "概要")
         case .cpu:
             "CPU"
         case .memory:
-            "メモリ"
+            String(localized: "メモリ")
         case .storage:
-            "ストレージ"
+            String(localized: "ストレージ")
         case .network:
-            "ネットワーク"
+            String(localized: "ネットワーク")
         }
     }
 }
@@ -78,6 +78,10 @@ struct PopoverHostView: View {
         .preferredColorScheme(.dark)
     }
 
+    private var pauseLabel: String {
+        coordinator.isSampling ? String(localized: "計測を一時停止") : String(localized: "計測を再開")
+    }
+
     private var headerBar: some View {
         HStack(spacing: 6) {
             PopoverStatus(coordinator: coordinator)
@@ -96,8 +100,8 @@ struct PopoverHostView: View {
                         .frame(width: 32, height: 28)
                         .contentShape(Capsule())
                 }
-                .help(coordinator.isSampling ? "計測を一時停止" : "計測を再開")
-                .accessibilityLabel(coordinator.isSampling ? "計測を一時停止" : "計測を再開")
+                .help(pauseLabel)
+                .accessibilityLabel(pauseLabel)
 
                 Divider().frame(height: 12)
                 Button(action: showSettings) {
@@ -126,7 +130,7 @@ struct PopoverHostView: View {
                         .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
                         .foregroundStyle(.primary.opacity(isSelected ? 1 : 0.78))
                         .lineLimit(1)
-                        .minimumScaleFactor(0.92)
+                        .minimumScaleFactor(0.84)
                         .frame(maxWidth: .infinity, minHeight: 29)
                         .contentShape(Capsule())
                 }
@@ -221,7 +225,7 @@ private struct PopoverStatus: View {
 
             Text("Pulse")
                 .font(.system(size: 16, weight: .semibold))
-            Text(coordinator.isSampling ? hardwareSummary : "一時停止中")
+            Text(coordinator.isSampling ? hardwareSummary : String(localized: "一時停止中"))
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.secondary)
                 .padding(.leading, 2)
@@ -231,7 +235,8 @@ private struct PopoverStatus: View {
     private var hardwareSummary: String {
         let coreCount = coordinator.latestSnapshot?.cpu.logicalCoreCount ?? ProcessInfo.processInfo.activeProcessorCount
         let bytes = coordinator.latestSnapshot?.memory.totalBytes ?? ProcessInfo.processInfo.physicalMemory
-        return "\(coreCount)コア · \(MetricFormatter.bytes(bytes, dataUnit: preferences.dataUnit))"
+        let memory = MetricFormatter.bytes(bytes, dataUnit: preferences.dataUnit)
+        return String(localized: "\(coreCount)コア · \(memory)")
     }
 }
 

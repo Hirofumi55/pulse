@@ -68,6 +68,7 @@ struct MetricCard<Content: View>: View {
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
         }
         .padding(12)
@@ -104,7 +105,12 @@ enum MetricFormatter {
         }
 
         let percent = Int((min(max(ratio, 0), 1) * 100).rounded())
-        return "\(percent)%"
+        return (Double(percent) / 100).formatted(.percent.precision(.fractionLength(0)))
+    }
+
+    static func interval(_ seconds: Double) -> String {
+        let value = seconds.formatted(.number.precision(.fractionLength(0...1)))
+        return String(localized: "\(value)秒")
     }
 
     static func bytes(_ bytes: UInt64, dataUnit: DataUnit) -> String {

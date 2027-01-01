@@ -12,6 +12,27 @@ import Testing
 
 @Suite("Pulse 初期テスト")
 struct PulseTests {
+    @Test("6言語のタブ、エラー、アプリ名をバンドルから読み出せる")
+    func localizedResources() throws {
+        let labels = [
+            "ja": ["概要", "メモリ", "ストレージ", "ネットワーク", "ディスク"],
+            "en": ["Overview", "Memory", "Storage", "Network", "Disk"],
+            "zh-Hant": ["總覽", "記憶體", "儲存空間", "網路", "磁碟"],
+            "ko": ["개요", "메모리", "저장 공간", "네트워크", "디스크"],
+            "es-MX": ["Resumen", "Memoria", "Disco", "Red", "Disco"],
+            "pt-BR": ["Resumo", "Memória", "Disco", "Rede", "Disco"],
+        ]
+        for (language, expected) in labels {
+            let url = try #require(Bundle.main.url(forResource: language, withExtension: "lproj"))
+            let bundle = try #require(Bundle(url: url))
+            let keys = ["概要", "メモリ", "ストレージ", "ネットワーク", "ディスク"]
+            let actual = keys.map { bundle.localizedString(forKey: $0, value: "missing", table: nil) }
+            #expect(actual == expected)
+            let name = bundle.localizedString(forKey: "CFBundleDisplayName", value: "missing", table: "InfoPlist")
+            #expect(name == "Pulse")
+        }
+    }
+
     @Test("外部ディスプレイでもメニューバー自身のクリックを外側のクリックとして扱わない")
     func distinguishesMenuBarClick() {
         let frame = CGRect(x: -640, y: 1200, width: 160, height: 24)
@@ -74,7 +95,7 @@ struct PulseTests {
     @Test("Phase 1 の表示項目が判定できる")
     func phaseOneDisplayItems() {
         #expect(DisplayItem.cpuUsage.isAvailableInPhase1)
-        #expect(DisplayItem.memoryUsage.displayName == "メモリ使用率")
+        #expect(DisplayItem.memoryUsage.displayName == String(localized: "メモリ使用率"))
         #expect(!DisplayItem.gpuUsage.isAvailableInPhase1)
     }
 
@@ -156,7 +177,7 @@ struct PulseTests {
         )
         #expect(memory.usedBytes == 100)
         #expect(memory.usageRatio == 1)
-        #expect(MetricFormatter.percentage(.greatestFiniteMagnitude) == "100%")
+        #expect(MetricFormatter.percentage(.greatestFiniteMagnitude) == 1.0.formatted(.percent))
     }
 
     @Test("メモリ内訳は区切りを含めて指定幅に収まり、空き領域が欠けない")
@@ -174,7 +195,12 @@ struct PulseTests {
 
     @Test("ポップオーバータブ構成と Reduce Motion 設定が正しく機能する")
     func popoverTabsAndMotionRespectAccessibility() {
-        #expect(PopoverTab.allCases.map(\.title) == ["概要", "CPU", "メモリ", "ストレージ", "ネットワーク"])
+        #expect(PopoverTab.allCases == [.overview, .cpu, .memory, .storage, .network])
+        #expect(
+            PopoverTab.allCases.map(\.title) == [
+                String(localized: "概要"), "CPU", String(localized: "メモリ"),
+                String(localized: "ストレージ"), String(localized: "ネットワーク"),
+            ])
         #expect(PulseMotion.resolve(PulseMotion.snappy, reduceMotion: true) == nil)
         #expect(PulseMotion.resolve(PulseMotion.smooth, reduceMotion: false) != nil)
     }

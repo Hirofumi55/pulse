@@ -84,7 +84,7 @@ extension Bundle {
 
     /// Sparkle の更新設定状態を説明する文言。
     var sparkleUpdateConfigurationStatus: String {
-        sparkleUpdateConfigurationIssue ?? "アップデート確認を利用できます"
+        sparkleUpdateConfigurationIssue ?? String(localized: "アップデート確認を利用できます")
     }
 
     private var sparkleUpdateConfigurationIssue: String? {
@@ -93,7 +93,7 @@ extension Bundle {
             !publicKey.isEmpty,
             publicKey != "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
         else {
-            return "Sparkle公開鍵が未設定のため、アップデート確認は無効です。"
+            return String(localized: "Sparkle公開鍵が未設定のため、アップデート確認は無効です。")
         }
 
         guard
@@ -101,7 +101,7 @@ extension Bundle {
             let feedURL = URL(string: feedURLString),
             feedURL.scheme == "https"
         else {
-            return "アップデート確認URLがHTTPSで設定されていません。"
+            return String(localized: "アップデート確認URLがHTTPSで設定されていません。")
         }
 
         return nil

@@ -1,0 +1,50 @@
+{
+  "ja": [
+    ["Macの今を、\nひと目で。", "メニューバーをクリック。CPU、メモリ、通信の動きがひとつのパネルに。"],
+    ["どのコアが\n忙しい？", "CPUを開いて、コアごとの負荷とユーザー・システムの内訳を確認。"],
+    ["メモリの\n中身が見える。", "使用量だけでなく、キャッシュや圧縮、スワップまでひと目で。"],
+    ["読み書きと\n空き容量を一緒に。", "ストレージを開くと、ディスクの動きと残りの容量がわかります。"],
+    ["受信と送信を\n見比べる。", "2色の線で通信の変化を追い、インターフェースごとの速度を確認。"],
+    ["見たい数字を、\n見たい順に。", "設定の「表示」で1〜4項目を選び、メニューバーを自分好みに。"]
+  ],
+  "en-US": [
+    ["Your Mac,\nat a glance.", "Click the menu bar to see CPU load, memory and network activity in one panel."],
+    ["Which cores\nare busy?", "Open CPU to check each core and compare user and system activity."],
+    ["See what fills\nyour memory.", "Check pressure, cache, compression and swap in one view."],
+    ["Disk activity\nmeets free space.", "Open Storage to follow reads and writes and see how much space is left."],
+    ["Two lines.\nBoth directions.", "Compare downloads and uploads, then check the speed of each network interface."],
+    ["Your menu bar,\nyour way.", "In Display, choose up to four metrics and arrange them in the order you prefer."]
+  ],
+  "zh-Hant": [
+    ["Mac 的動態，\n一眼掌握。", "按一下選單列，在同一個面板查看 CPU、記憶體和網路流量。"],
+    ["哪個核心\n最忙？", "開啟 CPU，查看各核心使用率，比較使用者和系統的負載。"],
+    ["記憶體\n用到哪裡了？", "一次查看記憶體壓力、快取、壓縮和交換空間。"],
+    ["讀寫速度、\n剩餘空間一起看。", "開啟「儲存空間」，追蹤磁碟活動並確認各卷宗的可用空間。"],
+    ["下載和上傳，\n一比就知道。", "用兩條曲線掌握流量變化，還能查看各網路介面的傳輸速度。"],
+    ["選單列，\n照你的習慣排。", "在「顯示」中選擇 1 至 4 個項目，依照喜好調整順序。"]
+  ],
+  "ko": [
+    ["Mac의 상태를\n한눈에", "메뉴 막대를 클릭해 CPU 부하와 메모리, 네트워크를 한 패널에서 확인하세요."],
+    ["어떤 코어가\n가장 바쁠까요?", "CPU를 열어 코어별 사용률을 보고 사용자와 시스템의 부하를 비교하세요."],
+    ["메모리 속을\n들여다보세요", "메모리 압력부터 캐시, 압축 메모리, 스왑까지 한눈에 살펴보세요."],
+    ["읽기와 쓰기,\n남은 공간까지", "저장 공간에서 디스크의 활동과 볼륨별 여유 공간을 함께 확인하세요."],
+    ["수신과 송신을\n나란히 비교", "두 가지 색의 그래프로 변화를 보고 네트워크 인터페이스별 속도를 확인하세요."],
+    ["원하는 항목을\n원하는 순서로", "표시 설정에서 메뉴 막대에 놓을 항목을 최대 4개까지 고르고 순서를 정하세요."]
+  ],
+  "es-MX": [
+    ["Tu Mac\nde un vistazo", "Haz clic en la barra de menús para ver CPU, memoria y red en un solo panel."],
+    ["¿Qué núcleos\ntrabajan más?", "Abre CPU para revisar cada núcleo y comparar el uso del sistema y del usuario."],
+    ["¿Cómo se usa\nla memoria?", "Consulta la presión, la caché, la memoria comprimida y el uso de swap."],
+    ["Actividad y\nespacio libre", "Abre Disco para ver la lectura, la escritura y el espacio disponible en cada volumen."],
+    ["Lo que baja\ny lo que sube", "Compara las dos curvas y revisa la velocidad de cada interfaz de red."],
+    ["Elige qué ver\ny en qué orden", "En Visualización, elige hasta cuatro indicadores para la barra de menús."]
+  ],
+  "pt-BR": [
+    ["Seu Mac\nnum relance", "Clique na barra de menus para ver CPU, memória e rede em um só painel."],
+    ["Qual núcleo\ntrabalha mais?", "Abra CPU para ver cada núcleo e comparar o uso pelo sistema e pelo usuário."],
+    ["Como está\na memória?", "Confira a pressão, o cache, a memória comprimida e o uso de swap."],
+    ["Atividade e\nespaço livre", "Abra Disco para ver a leitura, a gravação e o espaço disponível em cada volume."],
+    ["O que chega\ne o que sai", "Compare as curvas de download e upload e veja a velocidade de cada interface de rede."],
+    ["Sua barra,\nsua escolha", "Em Exibição, escolha até quatro indicadores e organize a barra de menus do seu jeito."]
+  ]
+}

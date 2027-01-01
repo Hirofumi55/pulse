@@ -12,6 +12,18 @@ import Testing
 
 @Suite("Disk Sampler Tests")
 struct DiskSamplerTests {
+    @Test("キャンセルされたディスク計測は結果を返さない")
+    func stopsCancelledSample() async throws {
+        let sampler = DiskSampler()
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await sampler.sample()
+        }
+        await #expect(throws: CancellationError.self) {
+            _ = try await task.value
+        }
+    }
+
     @Test("名前順で先になる内蔵ボリュームがあっても起動ボリュームを優先する")
     func prefersStartupVolume() {
         func volume(_ id: String, _ name: String, internalDisk: Bool = true) -> VolumeInfo {

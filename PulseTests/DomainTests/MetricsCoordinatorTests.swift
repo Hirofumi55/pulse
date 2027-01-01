@@ -13,6 +13,28 @@ import Testing
 @Suite("Metrics Coordinator Tests")
 @MainActor
 struct MetricsCoordinatorTests {
+    @Test("停止中に設定した間隔は引数なしの開始時にも維持する")
+    func preservesConfiguredInterval() async throws {
+        let coordinator = MetricsCoordinator(samplingInterval: .seconds(10))
+        defer { coordinator.stop() }
+        coordinator.updateInterval(.milliseconds(40))
+        coordinator.start()
+        try await waitForSample(coordinator, count: 2)
+        let elapsed = coordinator.history[1].timestamp.timeIntervalSince(coordinator.history[0].timestamp)
+        #expect(elapsed < 0.9)
+    }
+
+    @Test("無効な間隔を指定しても計測ループを空回りさせない")
+    func rejectsInvalidInterval() async throws {
+        let coordinator = MetricsCoordinator(samplingInterval: .seconds(10))
+        defer { coordinator.stop() }
+        coordinator.start(interval: .zero)
+        try await waitForSample(coordinator, count: 1)
+        coordinator.updateInterval(.seconds(-1))
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(coordinator.history.count == 1)
+    }
+
     @Test("一時停止中の負荷や通信量を再開直後の計測値に含めない")
     func resumesWithFreshCounters() async throws {
         let coordinator = MetricsCoordinator()
@@ -190,6 +212,29 @@ struct MetricsCoordinatorTests {
         #expect(timestamp(at: 0.55) == 30)
         #expect(timestamp(at: 0.60) == 40)
         #expect(timestamp(at: 1) == 60)
+    }
+
+    @Test("履歴の先頭が切れた場合も最寄りの値と等距離時の選択を維持する")
+    func hoverMatchesLinearSearch() {
+        let coordinator = MetricsCoordinator()
+        for time in [0, 12, 22, 25, 30, 50, 60, 72] {
+            coordinator.recordSample(
+                cpu: nil, memory: nil, disk: nil, network: nil,
+                timestamp: Date(timeIntervalSinceReferenceDate: Double(time))
+            )
+        }
+        let samples = OverviewTab.visibleSamples(coordinator.history)
+        #expect(samples.startIndex == 1)
+        for step in 0...120 {
+            let fraction = CGFloat(step) / 120
+            let target = Date(timeIntervalSinceReferenceDate: 72 + (Double(fraction) - 1) * 60)
+            let closest = samples.min {
+                abs($0.timestamp.timeIntervalSince(target)) < abs($1.timestamp.timeIntervalSince(target))
+            }
+            let expected = closest.flatMap { abs($0.timestamp.timeIntervalSince(target)) <= 5 ? $0 : nil }
+            #expect(OverviewTab.nearestSample(in: samples, fraction: fraction) == expected)
+        }
+        #expect(OverviewTab.nearestSample(in: samples, fraction: .nan) == nil)
     }
 
     @Test("連続した開始と停止の後に古い結果が混ざらず、再開できる")

@@ -14,8 +14,12 @@ actor CPUSampler: Sampler {
     private var previousPerCoreTicks: [CPUTicks] = []
 
     func sample() async throws -> CPUMetrics {
-        let total = try sampleTotal()
+        try Task.checkCancellation()
+        let ticks = try sampleTotalTicks()
         let perCore = try samplePerCore()
+        // コア別取得も成功してから全体の差分基準を進める。
+        let total = previousTotalTicks.map { calculateUsage(current: ticks, previous: $0) } ?? .zero
+        previousTotalTicks = ticks
         let physicalCount = ProcessInfo.processInfo.processorCount
         let logicalCount = ProcessInfo.processInfo.activeProcessorCount
 
@@ -30,7 +34,7 @@ actor CPUSampler: Sampler {
         )
     }
 
-    private func sampleTotal() throws -> CPUUsageBreakdown {
+    private func sampleTotalTicks() throws -> CPUTicks {
         let hostPort = mach_host_self()
         defer {
             mach_port_deallocate(mach_task_self_, hostPort)
@@ -51,14 +55,10 @@ actor CPUSampler: Sampler {
             throw SamplerError.kernelCallFailed(name: "host_statistics", code: result)
         }
 
-        let currentTicks = CPUTicks(cpuLoadInfo)
-        guard let previousTicks = previousTotalTicks else {
-            previousTotalTicks = currentTicks
-            return .zero
+        guard Int(count) * MemoryLayout<integer_t>.stride >= MemoryLayout<host_cpu_load_info_data_t>.size else {
+            throw SamplerError.insufficientData
         }
-
-        previousTotalTicks = currentTicks
-        return calculateUsage(current: currentTicks, previous: previousTicks)
+        return CPUTicks(cpuLoadInfo)
     }
 
     private func samplePerCore() throws -> [Double] {
@@ -83,13 +83,17 @@ actor CPUSampler: Sampler {
             throw SamplerError.kernelCallFailed(name: "host_processor_info", code: result)
         }
 
+        let byteCount = Int(infoCount) * MemoryLayout<integer_t>.stride
         defer {
-            let byteCount = vm_size_t(Int(infoCount) * MemoryLayout<integer_t>.stride)
             let address = vm_address_t(UInt(bitPattern: info))
-            vm_deallocate(mach_task_self_, address, byteCount)
+            vm_deallocate(mach_task_self_, address, vm_size_t(byteCount))
         }
 
         let coreCount = Int(processorCount)
+        guard coreCount > 0, byteCount >= coreCount * MemoryLayout<processor_cpu_load_info>.stride else {
+            throw SamplerError.insufficientData
+        }
+        try Task.checkCancellation()
         let currentTicks = info.withMemoryRebound(to: processor_cpu_load_info.self, capacity: coreCount) { pointer in
             (0..<coreCount).map { index in
                 CPUTicks(pointer[index])

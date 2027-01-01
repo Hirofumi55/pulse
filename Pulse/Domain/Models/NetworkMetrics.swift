@@ -13,19 +13,22 @@ struct NetworkMetrics: Sendable, Equatable {
     let interfaces: [InterfaceInfo]
 
     /// 全インターフェース合計の受信速度(bytes/sec)。
-    var totalDownloadBytesPerSecond: UInt64 {
-        interfaces.reduce(0) { total, interface in
-            let (sum, overflow) = total.addingReportingOverflow(interface.downloadBytesPerSecond)
-            return overflow ? .max : sum
-        }
-    }
+    let totalDownloadBytesPerSecond: UInt64
 
     /// 全インターフェース合計の送信速度(bytes/sec)。
-    var totalUploadBytesPerSecond: UInt64 {
-        interfaces.reduce(0) { total, interface in
-            let (sum, overflow) = total.addingReportingOverflow(interface.uploadBytesPerSecond)
-            return overflow ? .max : sum
+    let totalUploadBytesPerSecond: UInt64
+
+    /// 履歴やメニューバーの描画ごとに再集計しないよう、取得時に両方向を一度だけ合計する。
+    init(interfaces: [InterfaceInfo]) {
+        self.interfaces = interfaces
+        var download: UInt64 = 0
+        var upload: UInt64 = 0
+        for interface in interfaces {
+            download += min(interface.downloadBytesPerSecond, .max - download)
+            upload += min(interface.uploadBytesPerSecond, .max - upload)
         }
+        totalDownloadBytesPerSecond = download
+        totalUploadBytesPerSecond = upload
     }
 }
 

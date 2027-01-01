@@ -78,18 +78,7 @@ struct PopoverHostView: View {
 
     private var headerBar: some View {
         HStack(spacing: 6) {
-            PulseLiveIndicator(
-                isActive: coordinator.isSampling && coordinator.latestSnapshot != nil,
-                pulseDate: coordinator.latestSnapshot?.timestamp
-            )
-            .accessibilityHidden(true)
-
-            Text("Pulse")
-                .font(.system(size: 16, weight: .semibold))
-            Text(coordinator.isSampling ? hardwareSummary : "一時停止中")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.secondary)
-                .padding(.leading, 2)
+            PopoverStatus(coordinator: coordinator)
 
             Spacer()
 
@@ -202,12 +191,6 @@ struct PopoverHostView: View {
         )
     }
 
-    private var hardwareSummary: String {
-        let coreCount = coordinator.latestSnapshot?.cpu.logicalCoreCount ?? ProcessInfo.processInfo.activeProcessorCount
-        let bytes = coordinator.latestSnapshot?.memory.totalBytes ?? ProcessInfo.processInfo.physicalMemory
-        return "\(coreCount)コア · \(MetricFormatter.bytes(bytes, dataUnit: preferences.dataUnit))"
-    }
-
     private func selectTab(_ tab: PopoverTab) {
         guard selectedTab != tab else {
             return
@@ -218,6 +201,35 @@ struct PopoverHostView: View {
         withAnimation(PulseMotion.resolve(.smooth(duration: 0.23), reduceMotion: reduceMotion)) {
             selectedTab = tab
         }
+    }
+}
+
+/// 毎秒の計測値は状態表示だけで購読し、タブや操作ボタンの再評価を避ける。
+private struct PopoverStatus: View {
+    let coordinator: MetricsCoordinator
+    @Environment(PreferencesStore.self) private var preferences
+
+    var body: some View {
+        Group {
+            PulseLiveIndicator(
+                isActive: coordinator.isSampling && coordinator.latestSnapshot != nil,
+                pulseDate: coordinator.latestSnapshot?.timestamp
+            )
+            .accessibilityHidden(true)
+
+            Text("Pulse")
+                .font(.system(size: 16, weight: .semibold))
+            Text(coordinator.isSampling ? hardwareSummary : "一時停止中")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.secondary)
+                .padding(.leading, 2)
+        }
+    }
+
+    private var hardwareSummary: String {
+        let coreCount = coordinator.latestSnapshot?.cpu.logicalCoreCount ?? ProcessInfo.processInfo.activeProcessorCount
+        let bytes = coordinator.latestSnapshot?.memory.totalBytes ?? ProcessInfo.processInfo.physicalMemory
+        return "\(coreCount)コア · \(MetricFormatter.bytes(bytes, dataUnit: preferences.dataUnit))"
     }
 }
 

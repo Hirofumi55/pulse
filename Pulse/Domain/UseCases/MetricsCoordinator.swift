@@ -50,11 +50,17 @@ final class MetricsCoordinator {
     /// Coordinator を作成する。
     init(maxHistoryCount: Int = 300, samplingInterval: Duration = .seconds(1)) {
         self.maxHistoryCount = max(1, maxHistoryCount)
-        self.samplingInterval = samplingInterval
+        self.samplingInterval = samplingInterval > .zero ? samplingInterval : .seconds(1)
     }
 
-    /// 指定間隔でサンプリングを開始する。
-    func start(interval: Duration = .seconds(1)) {
+    /// 初期化時または停止中に設定した間隔でサンプリングを開始する。
+    func start() {
+        start(interval: samplingInterval)
+    }
+
+    /// 指定間隔でサンプリングを開始する。無効な値では直前の設定を維持する。
+    func start(interval: Duration) {
+        let interval = interval > .zero ? interval : samplingInterval
         if samplingTask != nil, samplingInterval == interval {
             return
         }
@@ -96,7 +102,7 @@ final class MetricsCoordinator {
 
     /// サンプリング間隔を更新する。
     func updateInterval(_ interval: Duration) {
-        guard samplingInterval != interval else {
+        guard interval > .zero, samplingInterval != interval else {
             return
         }
 

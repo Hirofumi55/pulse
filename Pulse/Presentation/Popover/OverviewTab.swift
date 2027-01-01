@@ -45,12 +45,24 @@ struct OverviewTab: View {
     }
 
     static func nearestSample(in samples: ArraySlice<MetricsSnapshot>, fraction: CGFloat) -> MetricsSnapshot? {
-        guard let end = samples.last?.timestamp else { return nil }
+        guard fraction.isFinite, let end = samples.last?.timestamp else { return nil }
         let target = end.addingTimeInterval((Double(fraction) - 1) * 60)
-        // 通常の最長計測間隔は10秒。長い停止区間の中央にはカーソルを表示しない。
-        let nearest = samples.min {
+        // 時刻順に並んだ履歴で、対象時刻を挟む2点だけを比較する。等距離なら手前を選ぶ。
+        var lower = samples.startIndex
+        var upper = samples.endIndex
+        while lower < upper {
+            let middle = lower + (upper - lower) / 2
+            if samples[middle].timestamp < target {
+                lower = middle + 1
+            } else {
+                upper = middle
+            }
+        }
+        let neighbors = samples[max(samples.startIndex, lower - 1)..<min(samples.endIndex, lower + 1)]
+        let nearest = neighbors.min {
             abs($0.timestamp.timeIntervalSince(target)) < abs($1.timestamp.timeIntervalSince(target))
         }
+        // 通常の最長計測間隔は10秒。長い停止区間の中央にはカーソルを表示しない。
         guard let nearest, abs(nearest.timestamp.timeIntervalSince(target)) <= 5 else { return nil }
         return nearest
     }
@@ -259,16 +271,23 @@ private struct InspectorRowStyle: ButtonStyle {
 /// ポインタ位置に最も近い実測値を凡例に表示する。
 private struct CPUHistory: View {
     let samples: [MetricsSnapshot]
+    private let visible: ArraySlice<MetricsSnapshot>
+    private let ceiling: Double
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.pixelLength) private var pixelLength
     @State private var pointerFraction: CGFloat?
     private let axisWidth: CGFloat = 32
     private let inset: CGFloat = 4
 
-    var body: some View {
-        let visible = OverviewTab.visibleSamples(samples)
+    // ポインタ移動のたびに表示範囲と縦軸を再計算しない。
+    init(samples: [MetricsSnapshot]) {
+        self.samples = samples
+        visible = OverviewTab.visibleSamples(samples)
         let peak = visible.reduce(0.0) { max($0, $1.cpu.userUsage, $1.cpu.systemUsage) }
-        let ceiling = min(1, max(0.25, ceil(peak * 4) / 4))
+        ceiling = min(1, max(0.25, ceil(peak * 4) / 4))
+    }
+
+    var body: some View {
         let focused = pointerFraction.flatMap { OverviewTab.nearestSample(in: visible, fraction: $0) }
         let current = focused ?? visible.last
         VStack(alignment: .leading, spacing: 9) {

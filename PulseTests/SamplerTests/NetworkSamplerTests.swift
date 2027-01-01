@@ -12,6 +12,20 @@ import Testing
 
 @Suite("Network Sampler Tests")
 struct NetworkSamplerTests {
+    @Test("片方向だけが上限を超えても逆方向は全インターフェースを集計する")
+    func independentTotals() {
+        let metrics = NetworkMetrics(interfaces: [
+            InterfaceInfo(
+                id: "en0", displayName: "en0", downloadBytesPerSecond: .max,
+                uploadBytesPerSecond: 5, isActive: true),
+            InterfaceInfo(
+                id: "en1", displayName: "en1", downloadBytesPerSecond: 1,
+                uploadBytesPerSecond: 8, isActive: false),
+        ])
+        #expect(metrics.totalDownloadBytesPerSecond == .max)
+        #expect(metrics.totalUploadBytesPerSecond == 13)
+    }
+
     @Test("Sampler returns filtered interfaces and speeds")
     func returnsValidNetworkMetrics() async throws {
         let sampler = NetworkSampler()

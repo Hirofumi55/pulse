@@ -23,8 +23,11 @@ actor DiskSampler: Sampler {
     private var previousIOSample: DiskIOSample?
 
     func sample() async throws -> DiskMetrics {
+        try Task.checkCancellation()
         let volumes = try sampleVolumes()
+        try Task.checkCancellation()
         let ioSample = try sampleDiskIO()
+        try Task.checkCancellation()
         let speed = calculateSpeed(counters: ioSample, uptime: ProcessInfo.processInfo.systemUptime)
 
         return DiskMetrics(
@@ -53,6 +56,7 @@ actor DiskSampler: Sampler {
         var skippedVolumeCount = 0
 
         for url in urls {
+            try Task.checkCancellation()
             do {
                 if let volume = try makeVolumeInfo(from: url) {
                     volumes.append(volume)
@@ -138,6 +142,7 @@ actor DiskSampler: Sampler {
         var counters: [UInt64: DiskIOCounters] = [:]
 
         while true {
+            try Task.checkCancellation()
             let service = IOIteratorNext(iterator)
             guard service != IO_OBJECT_NULL else {
                 break
@@ -165,18 +170,8 @@ actor DiskSampler: Sampler {
     }
 
     private func statisticsDictionary(for service: io_registry_entry_t) -> [String: Any]? {
-        var properties: Unmanaged<CFMutableDictionary>?
-        let result = IORegistryEntryCreateCFProperties(service, &properties, kCFAllocatorDefault, 0)
-
-        guard
-            result == KERN_SUCCESS,
-            let dictionary = properties?.takeRetainedValue() as? [String: Any],
-            let statistics = dictionary["Statistics"] as? [String: Any]
-        else {
-            return nil
-        }
-
-        return statistics
+        IORegistryEntryCreateCFProperty(service, "Statistics" as CFString, kCFAllocatorDefault, 0)?
+            .takeRetainedValue() as? [String: Any]
     }
 
     func calculateSpeed(counters: [UInt64: DiskIOCounters], uptime: TimeInterval) -> (read: UInt64, write: UInt64) {

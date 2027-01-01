@@ -13,6 +13,54 @@ import Testing
 @Suite("Metrics Coordinator Tests")
 @MainActor
 struct MetricsCoordinatorTests {
+    @Test("一時停止中の負荷や通信量を再開直後の計測値に含めない")
+    func resumesWithFreshCounters() async throws {
+        let coordinator = MetricsCoordinator()
+        defer { coordinator.stop() }
+        coordinator.start(interval: .seconds(10))
+        try await waitForSample(coordinator, count: 1)
+        let first = try #require(coordinator.latestSnapshot)
+        coordinator.stop()
+        try await Task.sleep(for: .milliseconds(120))
+
+        coordinator.start(interval: .seconds(10))
+        try await waitForSample(coordinator, count: 2)
+        let resumed = try #require(coordinator.latestSnapshot)
+        #expect(coordinator.history.first == first)
+        #expect(resumed.cpu.totalUsage == 0)
+        #expect(resumed.cpu.idleUsage == 0)
+        #expect(resumed.cpu.perCoreUsage.allSatisfy { $0 == 0 })
+        #expect(resumed.network.totalDownloadBytesPerSecond == 0)
+        #expect(resumed.network.totalUploadBytesPerSecond == 0)
+        #expect(resumed.disk.readBytesPerSecond == 0)
+        #expect(resumed.disk.writeBytesPerSecond == 0)
+    }
+
+    @Test("計測直後に更新頻度を切り替えても短い間隔の計測を追加しない")
+    func intervalChangesRespectLastSample() async throws {
+        let coordinator = MetricsCoordinator()
+        defer { coordinator.stop() }
+        coordinator.start(interval: .seconds(10))
+        try await waitForSample(coordinator, count: 1)
+        coordinator.updateInterval(.seconds(1))
+        try await Task.sleep(for: .milliseconds(100))
+        coordinator.updateInterval(.seconds(10))
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(coordinator.history.count == 1)
+        coordinator.updateInterval(.milliseconds(50))
+        try await waitForSample(coordinator, count: 2)
+        let elapsed = coordinator.history[1].timestamp.timeIntervalSince(coordinator.history[0].timestamp)
+        #expect(elapsed >= 0.2)
+    }
+
+    private func waitForSample(_ coordinator: MetricsCoordinator, count: Int) async throws {
+        let deadline = ContinuousClock.now + .seconds(3)
+        while coordinator.history.count < count && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try #require(coordinator.history.count >= count)
+    }
+
     @Test("start updates latest snapshot and history")
     func startUpdatesSnapshotAndHistory() async throws {
         let coordinator = MetricsCoordinator(maxHistoryCount: 10)

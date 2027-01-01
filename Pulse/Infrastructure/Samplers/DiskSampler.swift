@@ -71,12 +71,14 @@ actor DiskSampler: Sampler {
             throw firstError
         }
 
-        return volumes.sorted { left, right in
-            if left.isInternal != right.isInternal {
-                return left.isInternal
-            }
-            return left.name.localizedStandardCompare(right.name) == .orderedAscending
-        }
+        return volumes.sorted(by: Self.volumePrecedes)
+    }
+
+    /// 概要とメニューバーは先頭の内蔵ボリュームを使うため、起動ディスクを名前順より優先する。
+    static func volumePrecedes(_ left: VolumeInfo, _ right: VolumeInfo) -> Bool {
+        if left.isInternal != right.isInternal { return left.isInternal }
+        if (left.id == "/") != (right.id == "/") { return left.id == "/" }
+        return left.name.localizedStandardCompare(right.name) == .orderedAscending
     }
 
     private func makeVolumeInfo(from url: URL) throws -> VolumeInfo? {
@@ -178,13 +180,12 @@ actor DiskSampler: Sampler {
     }
 
     func calculateSpeed(counters: [UInt64: DiskIOCounters], uptime: TimeInterval) -> (read: UInt64, write: UInt64) {
+        guard uptime.isFinite else { return (0, 0) }
+        if let previousIOSample, uptime <= previousIOSample.uptime { return (0, 0) }
         defer {
             previousIOSample = DiskIOSample(counters: counters, uptime: uptime)
         }
-
-        guard let previousIOSample, uptime > previousIOSample.uptime else {
-            return (0, 0)
-        }
+        guard let previousIOSample else { return (0, 0) }
 
         var readDelta = 0.0
         var writeDelta = 0.0

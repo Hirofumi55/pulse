@@ -12,6 +12,33 @@ import Testing
 
 @Suite("Disk Sampler Tests")
 struct DiskSamplerTests {
+    @Test("名前順で先になる内蔵ボリュームがあっても起動ボリュームを優先する")
+    func prefersStartupVolume() {
+        func volume(_ id: String, _ name: String, internalDisk: Bool = true) -> VolumeInfo {
+            VolumeInfo(id: id, name: name, totalBytes: 100, freeBytes: 25, isInternal: internalDisk)
+        }
+        let startup = volume("/", "Macintosh HD")
+        let data = volume("/Volumes/Data", "Data")
+        let external = volume("/Volumes/Archive", "Archive", internalDisk: false)
+        let backup = volume("/Volumes/Backup", "Backup")
+        let volumes = [data, external, backup, startup]
+        #expect(volumes.sorted(by: DiskSampler.volumePrecedes) == [startup, backup, data, external])
+        #expect([external, data].sorted(by: DiskSampler.volumePrecedes) == [data, external])
+    }
+
+    @Test("重複・逆行した計測時刻でディスク速度の基準を上書きしない")
+    func retainsLatestCounters() async {
+        let sampler = DiskSampler()
+        _ = await sampler.calculateSpeed(counters: [1: DiskIOCounters(read: 300, write: 400)], uptime: 3)
+        for time in [3.0, 2.0, Double.infinity, Double.nan] {
+            let old = await sampler.calculateSpeed(
+                counters: [1: DiskIOCounters(read: 100, write: 200)], uptime: time)
+            #expect(old.read == 0 && old.write == 0)
+        }
+        let next = await sampler.calculateSpeed(counters: [1: DiskIOCounters(read: 350, write: 410)], uptime: 4)
+        #expect(next.read == 50 && next.write == 10)
+    }
+
     @Test("Sampler returns mounted volumes and IO speeds")
     func returnsValidDiskMetrics() async throws {
         let sampler = DiskSampler()

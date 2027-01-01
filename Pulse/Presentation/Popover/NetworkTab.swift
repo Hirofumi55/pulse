@@ -15,8 +15,11 @@ struct NetworkTab: View {
     let coordinator: MetricsCoordinator
     let preferences: PreferencesStore
 
-    private var history: [MetricsSnapshot] {
-        Array(coordinator.history.suffix(120))
+    private struct SpeedPoint {
+        let timestamp: Date
+        let download: UInt64
+        let upload: UInt64
+        let baseline: UInt64 = 0
     }
 
     var body: some View {
@@ -61,37 +64,60 @@ struct NetworkTab: View {
     }
 
     private var speedChart: some View {
-        Chart {
-            ForEach(history, id: \.timestamp) { point in
-                AreaMark(
-                    x: .value("時刻", point.timestamp),
-                    yStart: .value("下限", 0),
-                    yEnd: .value("受信", point.network.totalDownloadBytesPerSecond)
+        let points = coordinator.history.suffix(120).map {
+            SpeedPoint(
+                timestamp: $0.timestamp,
+                download: $0.network.totalDownloadBytesPerSecond,
+                upload: $0.network.totalUploadBytesPerSecond
+            )
+        }
+        let gradient = LinearGradient(
+            colors: [Color.cyan.opacity(0.26), Color.cyan.opacity(0.02)],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        let stroke = StrokeStyle(lineWidth: 1.6, lineCap: .round)
+
+        return Chart {
+            if #available(macOS 15, *) {
+                AreaPlot(
+                    points,
+                    x: .value("時刻", \.timestamp),
+                    yStart: .value("下限", \.baseline),
+                    yEnd: .value("受信", \.download)
                 )
-                .foregroundStyle(
-                    LinearGradient(
-                        colors: [Color.cyan.opacity(0.26), Color.cyan.opacity(0.02)],
-                        startPoint: .top,
-                        endPoint: .bottom
+                .foregroundStyle(gradient)
+                .interpolationMethod(.monotone)
+
+                LinePlot(points, x: .value("時刻", \.timestamp), y: .value("受信", \.download))
+                    .foregroundStyle(by: .value("方向", "受信"))
+                    .lineStyle(stroke)
+                    .interpolationMethod(.monotone)
+
+                LinePlot(points, x: .value("時刻", \.timestamp), y: .value("送信", \.upload))
+                    .foregroundStyle(by: .value("方向", "送信"))
+                    .lineStyle(stroke)
+                    .interpolationMethod(.monotone)
+            } else {
+                ForEach(points, id: \.timestamp) { point in
+                    AreaMark(
+                        x: .value("時刻", point.timestamp),
+                        yStart: .value("下限", point.baseline),
+                        yEnd: .value("受信", point.download)
                     )
-                )
-                .interpolationMethod(.monotone)
+                    .foregroundStyle(gradient)
+                    .interpolationMethod(.monotone)
 
-                LineMark(
-                    x: .value("時刻", point.timestamp),
-                    y: .value("受信", point.network.totalDownloadBytesPerSecond)
-                )
-                .foregroundStyle(by: .value("方向", "受信"))
-                .lineStyle(StrokeStyle(lineWidth: 1.6, lineCap: .round))
-                .interpolationMethod(.monotone)
+                    LineMark(x: .value("時刻", point.timestamp), y: .value("受信", point.download))
+                        .foregroundStyle(by: .value("方向", "受信"))
+                        .lineStyle(stroke)
+                        .interpolationMethod(.monotone)
 
-                LineMark(
-                    x: .value("時刻", point.timestamp),
-                    y: .value("送信", point.network.totalUploadBytesPerSecond)
-                )
-                .foregroundStyle(by: .value("方向", "送信"))
-                .lineStyle(StrokeStyle(lineWidth: 1.6, lineCap: .round))
-                .interpolationMethod(.monotone)
+                    LineMark(x: .value("時刻", point.timestamp), y: .value("送信", point.upload))
+                        .foregroundStyle(by: .value("方向", "送信"))
+                        .lineStyle(stroke)
+                        .interpolationMethod(.monotone)
+                }
             }
         }
         .chartForegroundStyleScale(["受信": Color.cyan, "送信": Color.indigo])
@@ -100,7 +126,7 @@ struct NetworkTab: View {
         .chartYAxis(.hidden)
         .animation(
             PulseMotion.resolve(.easeInOut(duration: 0.35), reduceMotion: reduceMotion),
-            value: history.last?.timestamp
+            value: points.last?.timestamp
         )
         .frame(height: 108)
     }

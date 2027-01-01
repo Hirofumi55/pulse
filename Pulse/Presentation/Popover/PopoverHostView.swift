@@ -73,6 +73,8 @@ struct PopoverHostView: View {
                 tone: .clearBlack
             )
         }
+        // 毎秒変わる数値の遷移を GPU で合成し、文字の再描画による CPU 負荷を抑える。
+        .environment(\.contentTransitionAddsDrawingGroup, true)
         .preferredColorScheme(.dark)
     }
 

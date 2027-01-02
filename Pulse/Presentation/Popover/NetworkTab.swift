@@ -11,6 +11,7 @@ import SwiftUI
 /// ネットワークインターフェースと通信速度を表示するタブ。
 struct NetworkTab: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
 
     private static let downloadLabel = String(localized: "受信")
     private static let uploadLabel = String(localized: "送信")
@@ -40,8 +41,16 @@ struct NetworkTab: View {
                         .foregroundStyle(.primary.opacity(0.86))
                         .padding(.horizontal, 2)
 
+                    let opacity = PulseGlassStyle.panelMaterialOpacity(
+                        for: preferences.popoverBackgroundOpacity,
+                        blurRadius: preferences.popoverBackgroundBlurRadius
+                    )
                     ForEach(coordinator.latestSnapshot?.network.interfaces ?? []) { interface in
-                        interfaceRow(interface)
+                        InterfaceRow(
+                            interface: interface, dataUnit: preferences.dataUnit,
+                            locale: locale, materialOpacity: opacity
+                        )
+                        .equatable()
                     }
                 }
             }
@@ -135,8 +144,16 @@ struct NetworkTab: View {
         )
         .frame(height: 108)
     }
+}
 
-    private func interfaceRow(_ interface: InterfaceInfo) -> some View {
+/// 速度や接続状態が変わらない行では、毎秒の文字列整形やビューの再構築を省く。
+private struct InterfaceRow: View, Equatable {
+    let interface: InterfaceInfo
+    let dataUnit: DataUnit
+    let locale: Locale
+    let materialOpacity: Double
+
+    var body: some View {
         HStack {
             HStack(spacing: 8) {
                 Circle()
@@ -155,9 +172,9 @@ struct NetworkTab: View {
             Spacer()
 
             VStack(alignment: .trailing, spacing: 2) {
-                Text("↓ \(downloadText(for: interface))")
+                Text("↓ \(downloadText)")
                     .foregroundStyle(.primary)
-                Text("↑ \(uploadText(for: interface))")
+                Text("↑ \(uploadText)")
                     .foregroundStyle(.secondary)
             }
             .font(.system(size: 11, weight: .medium, design: .monospaced))
@@ -168,19 +185,16 @@ struct NetworkTab: View {
         .pulseGlassPanel(
             cornerRadius: 16,
             tint: interface.isActive ? .cyan : .secondary,
-            materialOpacity: PulseGlassStyle.panelMaterialOpacity(
-                for: preferences.popoverBackgroundOpacity,
-                blurRadius: preferences.popoverBackgroundBlurRadius
-            ),
+            materialOpacity: materialOpacity,
             tone: .clearBlack
         )
     }
 
-    private func downloadText(for interface: InterfaceInfo) -> String {
-        MetricFormatter.bytesPerSecond(interface.downloadBytesPerSecond, dataUnit: preferences.dataUnit)
+    private var downloadText: String {
+        ByteFormatter.rateString(from: interface.downloadBytesPerSecond, dataUnit: dataUnit, locale: locale)
     }
 
-    private func uploadText(for interface: InterfaceInfo) -> String {
-        MetricFormatter.bytesPerSecond(interface.uploadBytesPerSecond, dataUnit: preferences.dataUnit)
+    private var uploadText: String {
+        ByteFormatter.rateString(from: interface.uploadBytesPerSecond, dataUnit: dataUnit, locale: locale)
     }
 }
